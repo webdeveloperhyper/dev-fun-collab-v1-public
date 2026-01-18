@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { Group } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRM } from "@pixiv/three-vrm";
+import { Html } from "@react-three/drei";
 
 // ObjectA constants - customize these!
 const CONFIG = {
@@ -14,7 +15,12 @@ const CONFIG = {
   rotationSpeed: 0.005,
 };
 
-export function ObjectA() {
+interface ObjectAProps {
+  isSpeaking?: boolean;
+  text?: string;
+}
+
+export function ObjectA({ isSpeaking = false, text = "" }: ObjectAProps) {
   const groupRef = useRef<Group>(null);
   const [vrm, setVrm] = useState<VRM | null>(null);
 
@@ -45,6 +51,15 @@ export function ObjectA() {
   return (
     <group ref={groupRef} position={CONFIG.position} scale={CONFIG.scale}>
       {vrm && <primitive object={vrm.scene} />}
+
+      {/* Speech bubble */}
+      {isSpeaking && (
+        <Html position={[0, 2, 0]} center>
+          <div className="bg-white px-4 py-2 rounded-xl text-lg font-bold whitespace-nowrap shadow-lg">
+            {text}
+          </div>
+        </Html>
+      )}
     </group>
   );
 }

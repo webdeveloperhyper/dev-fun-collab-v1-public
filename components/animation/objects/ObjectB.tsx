@@ -3,6 +3,7 @@
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Mesh, Color, BufferAttribute, IcosahedronGeometry } from "three";
+import { Html } from "@react-three/drei";
 
 const CONFIG = {
   position: [2, 0, 0] as [number, number, number],
@@ -11,7 +12,14 @@ const CONFIG = {
   bottomColor: "#22d3ee", // cyan
 };
 
-export function ObjectB() {
+interface ObjectBProps {
+  isSpeaking?: boolean;
+  text?: string;
+}
+
+// TODO: Friend can replace this with VRM avatar
+// Just keep the same props interface: { isSpeaking, text }
+export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
   const meshRef = useRef<Mesh>(null);
 
   const geometry = useMemo(() => {
@@ -43,8 +51,19 @@ export function ObjectB() {
   });
 
   return (
-    <mesh ref={meshRef} geometry={geometry} position={CONFIG.position}>
-      <meshStandardMaterial vertexColors roughness={0.35} metalness={0.1} />
-    </mesh>
+    <group position={CONFIG.position}>
+      <mesh ref={meshRef} geometry={geometry}>
+        <meshStandardMaterial vertexColors roughness={0.35} metalness={0.1} />
+      </mesh>
+
+      {/* Speech bubble */}
+      {isSpeaking && (
+        <Html position={[0, 1.5, 0]} center>
+          <div className="bg-white px-4 py-2 rounded-xl text-lg font-bold whitespace-nowrap shadow-lg">
+            {text}
+          </div>
+        </Html>
+      )}
+    </group>
   );
 }
