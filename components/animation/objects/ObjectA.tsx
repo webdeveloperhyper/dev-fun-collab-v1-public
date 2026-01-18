@@ -39,6 +39,13 @@ export function ObjectA({ isSpeaking = false, text = "" }: ObjectAProps) {
     );
   }, []);
 
+  // Set expression when speaking changes
+  useEffect(() => {
+    if (vrm?.expressionManager) {
+      vrm.expressionManager.setValue("happy", isSpeaking ? 1 : 0);
+    }
+  }, [vrm, isSpeaking]);
+
   useFrame((_, delta) => {
     if (groupRef.current) {
       groupRef.current.rotation.y += CONFIG.rotationSpeed;
