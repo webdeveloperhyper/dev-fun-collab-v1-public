@@ -80,6 +80,17 @@ export function ObjectA({ isSpeaking = false, text = "" }: ObjectAProps) {
       vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.1;
     }
 
+    // Lip sync when speaking
+    if (vrm?.expressionManager) {
+      if (isSpeaking) {
+        // Oscillate mouth open/close for talking effect
+        const mouthOpen = (Math.sin(t * 15) + 1) / 2; // 0 to 1, fast oscillation
+        vrm.expressionManager.setValue("aa", mouthOpen * 0.6);
+      } else {
+        vrm.expressionManager.setValue("aa", 0);
+      }
+    }
+
     if (groupRef.current) {
       groupRef.current.rotation.y += CONFIG.rotationSpeed;
     }
