@@ -20,10 +20,12 @@ const SCENE = {
   },
 };
 
-// Dialogue script
+// Dialogue script - add more lines here
 const DIALOGUE = [
   { speaker: "A", text: "Hello!" },
   { speaker: "B", text: "Hello!" },
+  { speaker: "A", text: "Goodbye!" },
+  { speaker: "B", text: "Goodbye!" },
 ];
 
 export function Scene() {
