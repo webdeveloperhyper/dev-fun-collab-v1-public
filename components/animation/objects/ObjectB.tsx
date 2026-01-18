@@ -43,10 +43,26 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
     return geo;
   }, []);
 
-  useFrame(() => {
-    if (meshRef.current) {
-      meshRef.current.rotation.y += CONFIG.rotationSpeed;
-      meshRef.current.rotation.x += CONFIG.rotationSpeed * 0.3;
+  useFrame((state, delta) => {
+    if (!meshRef.current) return;
+
+    const t = state.clock.elapsedTime;
+
+    // Base motion
+    meshRef.current.rotation.y += CONFIG.rotationSpeed;
+    meshRef.current.rotation.x += CONFIG.rotationSpeed * 0.3;
+
+    // Speaking response
+    const targetScale = isSpeaking ? 1.15 : 1;
+    meshRef.current.scale.lerp(
+      { x: targetScale, y: targetScale, z: targetScale } as any,
+      0.1,
+    );
+
+    if (isSpeaking) {
+      meshRef.current.rotation.z = Math.sin(t * 8) * 0.1;
+    } else {
+      meshRef.current.rotation.z *= 0.9;
     }
   });
 
