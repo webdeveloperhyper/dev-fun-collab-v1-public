@@ -1,30 +1,50 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Mesh } from "three";
+import { Group } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { VRMLoaderPlugin, VRM } from "@pixiv/three-vrm";
 
 // ObjectA constants - customize these!
 const CONFIG = {
-  color: "#4f46e5",
-  position: [-2, 0, 0] as [number, number, number],
-  rotationSpeed: 0.01,
+  modelPath: "/ninja-girl.vrm",
+  position: [-2, -1.5, 0] as [number, number, number],
+  scale: 1.5,
+  rotationSpeed: 0.005,
 };
 
 export function ObjectA() {
-  const meshRef = useRef<Mesh>(null);
+  const groupRef = useRef<Group>(null);
+  const [vrm, setVrm] = useState<VRM | null>(null);
 
-  useFrame(() => {
-    if (meshRef.current) {
-      meshRef.current.rotation.x += CONFIG.rotationSpeed;
-      meshRef.current.rotation.y += CONFIG.rotationSpeed * 0.5;
+  useEffect(() => {
+    const loader = new GLTFLoader();
+    loader.register((parser) => new VRMLoaderPlugin(parser));
+
+    loader.load(
+      CONFIG.modelPath,
+      (gltf) => {
+        const loadedVrm = gltf.userData.vrm as VRM;
+        setVrm(loadedVrm);
+      },
+      undefined,
+      (error) => console.error("Error loading VRM:", error)
+    );
+  }, []);
+
+  useFrame((_, delta) => {
+    if (groupRef.current) {
+      groupRef.current.rotation.y += CONFIG.rotationSpeed;
+    }
+    if (vrm) {
+      vrm.update(delta);
     }
   });
 
   return (
-    <mesh ref={meshRef} position={CONFIG.position}>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color={CONFIG.color} />
-    </mesh>
+    <group ref={groupRef} position={CONFIG.position} scale={CONFIG.scale}>
+      {vrm && <primitive object={vrm.scene} />}
+    </group>
   );
 }
