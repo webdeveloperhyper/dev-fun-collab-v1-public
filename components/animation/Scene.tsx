@@ -74,7 +74,7 @@ export function Scene() {
         <pointLight position={[-10, -10, -5]} intensity={SCENE.lights.point} />
 
         {/* Objects */}
-        <ObjectA isSpeaking={currentSpeaker === "A"} text={currentText} />
+        <ObjectA isSpeaking={currentSpeaker === "A"} isListening={currentSpeaker === "B"} text={currentText} />
         <ObjectB isSpeaking={currentSpeaker === "B"} text={currentText} />
 
         {/* Controls */}

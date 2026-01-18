@@ -17,10 +17,11 @@ const CONFIG = {
 
 interface ObjectAProps {
   isSpeaking?: boolean;
+  isListening?: boolean;
   text?: string;
 }
 
-export function ObjectA({ isSpeaking = false, text = "" }: ObjectAProps) {
+export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: ObjectAProps) {
   const groupRef = useRef<Group>(null);
   const [vrm, setVrm] = useState<VRM | null>(null);
 
@@ -88,6 +89,19 @@ export function ObjectA({ isSpeaking = false, text = "" }: ObjectAProps) {
         vrm.expressionManager.setValue("aa", mouthOpen * 0.6);
       } else {
         vrm.expressionManager.setValue("aa", 0);
+      }
+    }
+
+    // Nod when listening
+    if (vrm?.humanoid) {
+      const head = vrm.humanoid.getNormalizedBoneNode("head");
+      if (head) {
+        if (isListening) {
+          head.rotation.x = Math.sin(t * 4) * 0.15; // nodding
+        } else {
+          // Smooth return to neutral
+          head.rotation.x *= 0.9;
+        }
       }
     }
 
