@@ -39,6 +39,18 @@ export function ObjectA({ isSpeaking = false, text = "" }: ObjectAProps) {
     );
   }, []);
 
+  // Set arm pose (lower arms by 70 degrees)
+  useEffect(() => {
+    if (!vrm?.humanoid) return;
+
+    const angle = 70 * (Math.PI / 180); // 70 degrees in radians
+    const leftArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
+    const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+
+    if (leftArm) leftArm.rotation.z = -angle;
+    if (rightArm) rightArm.rotation.z = angle;
+  }, [vrm]);
+
   // Set expression when speaking changes
   useEffect(() => {
     if (vrm?.expressionManager) {
