@@ -46,7 +46,28 @@ export function ObjectA({ isSpeaking = false, text = "" }: ObjectAProps) {
     }
   }, [vrm, isSpeaking]);
 
-  useFrame((_, delta) => {
+  // Random blink
+  useEffect(() => {
+    if (!vrm?.expressionManager) return;
+
+    const blink = () => {
+      vrm.expressionManager.setValue("blink", 1);
+      setTimeout(() => vrm.expressionManager.setValue("blink", 0), 150);
+    };
+
+    const interval = setInterval(blink, 3000 + Math.random() * 2000);
+    return () => clearInterval(interval);
+  }, [vrm]);
+
+  useFrame((state, delta) => {
+    const t = state.clock.elapsedTime;
+
+    // Breathing + Sway
+    if (vrm?.scene) {
+      vrm.scene.scale.y = 1 + Math.sin(t * 2) * 0.05;
+      vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.1;
+    }
+
     if (groupRef.current) {
       groupRef.current.rotation.y += CONFIG.rotationSpeed;
     }
