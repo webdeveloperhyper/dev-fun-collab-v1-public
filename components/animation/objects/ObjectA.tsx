@@ -2,14 +2,16 @@
 
 import { useRef, useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group } from "three";
+import { Group, AnimationMixer, AnimationAction } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRM } from "@pixiv/three-vrm";
+import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from "@pixiv/three-vrm-animation";
 import { Html } from "@react-three/drei";
 
 // ObjectA constants - customize these!
 const CONFIG = {
   modelPath: "/ninja-girl.vrm",
+  animationPath: "/VRMA_03.vrma",
   position: [-2, -1.5, 0] as [number, number, number],
   scale: 1.5,
   rotationSpeed: 0.005,
@@ -24,7 +26,10 @@ interface ObjectAProps {
 export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: ObjectAProps) {
   const groupRef = useRef<Group>(null);
   const [vrm, setVrm] = useState<VRM | null>(null);
+  const [mixer, setMixer] = useState<AnimationMixer | null>(null);
+  const [speakAction, setSpeakAction] = useState<AnimationAction | null>(null);
 
+  // Load VRM model
   useEffect(() => {
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -34,11 +39,49 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
       (gltf) => {
         const loadedVrm = gltf.userData.vrm as VRM;
         setVrm(loadedVrm);
+
+        // Create mixer for animations
+        const newMixer = new AnimationMixer(loadedVrm.scene);
+        setMixer(newMixer);
       },
       undefined,
       (error) => console.error("Error loading VRM:", error)
     );
   }, []);
+
+  // Load VRMA animation
+  useEffect(() => {
+    if (!vrm || !mixer) return;
+
+    const loader = new GLTFLoader();
+    loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+
+    loader.load(
+      CONFIG.animationPath,
+      (gltf) => {
+        const vrmAnimation = gltf.userData.vrmAnimations?.[0];
+        if (vrmAnimation) {
+          const clip = createVRMAnimationClip(vrmAnimation, vrm);
+          const action = mixer.clipAction(clip);
+          action.setLoop(2201, Infinity); // THREE.LoopRepeat
+          setSpeakAction(action);
+        }
+      },
+      undefined,
+      (error) => console.error("Error loading VRMA:", error)
+    );
+  }, [vrm, mixer]);
+
+  // Play/stop animation when speaking changes
+  useEffect(() => {
+    if (!speakAction) return;
+
+    if (isSpeaking) {
+      speakAction.reset().fadeIn(0.3).play();
+    } else {
+      speakAction.fadeOut(0.3);
+    }
+  }, [isSpeaking, speakAction]);
 
   // Set arm pose (lower arms by 70 degrees)
   useEffect(() => {
@@ -117,6 +160,11 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
 
     if (groupRef.current) {
       groupRef.current.rotation.y += CONFIG.rotationSpeed;
+    }
+
+    // Update animation mixer
+    if (mixer) {
+      mixer.update(delta);
     }
     if (vrm) {
       vrm.update(delta);
