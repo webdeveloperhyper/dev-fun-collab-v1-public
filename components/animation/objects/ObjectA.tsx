@@ -92,6 +92,16 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
       }
     }
 
+    // Right arm up when speaking (front motion)
+    if (vrm?.humanoid) {
+      const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+      if (rightArm) {
+        const raisedAngle = -120 * (Math.PI / 180); // arm up high, front
+        const targetAngle = isSpeaking ? raisedAngle : 0;
+        rightArm.rotation.x += (targetAngle - rightArm.rotation.x) * 0.1; // smooth transition
+      }
+    }
+
     // Nod when listening
     if (vrm?.humanoid) {
       const head = vrm.humanoid.getNormalizedBoneNode("head");
