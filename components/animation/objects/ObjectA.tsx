@@ -11,7 +11,7 @@ import { Html } from "@react-three/drei";
 // ObjectA constants - customize these!
 const CONFIG = {
   modelPath: "/ninja-girl.vrm",
-  animationPath: "/VRMA_03.vrma",
+  animationPath: "/VRMA_03_peace_sign.vrma",
   position: [-2, -1.5, 0] as [number, number, number],
   scale: 1.5,
   rotationSpeed: 0.005,
