@@ -23,7 +23,7 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
   const groupRef = useRef<Group>(null);
   const [vrm, setVrm] = useState<VRM | null>(null);
 
-  // Load VRM
+  /* ------------------ Load VRM ------------------ */
   useEffect(() => {
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -33,7 +33,7 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
       (gltf) => {
         const loadedVrm = gltf.userData.vrm as VRM;
 
-        // Prevent culling issues
+        // Prevent frustum culling bugs
         loadedVrm.scene.traverse((obj) => {
           obj.frustumCulled = false;
         });
@@ -45,6 +45,7 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
     );
   }, []);
 
+  /* ------------------ Idle pose (arms down) ------------------ */
   useEffect(() => {
     if (!vrm?.humanoid) return;
 
@@ -57,26 +58,74 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
     if (rightArm) rightArm.rotation.z = angle;
   }, [vrm]);
 
+  /* ------------------ Smile when speaking ------------------ */
+  useEffect(() => {
+    if (!vrm?.expressionManager) return;
+    vrm.expressionManager.setValue("happy", isSpeaking ? 1 : 0);
+  }, [vrm, isSpeaking]);
+
+  /* ------------------ Random blink ------------------ */
+  useEffect(() => {
+    if (!vrm?.expressionManager) return;
+
+    const blink = () => {
+      vrm.expressionManager.setValue("blink", 1);
+      setTimeout(() => vrm.expressionManager.setValue("blink", 0), 140);
+    };
+
+    const interval = setInterval(blink, 3000 + Math.random() * 2000);
+    return () => clearInterval(interval);
+  }, [vrm]);
+
+  /* ------------------ Frame loop ------------------ */
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
 
-    // Idle motion
+    /* Scene rotation */
     if (groupRef.current) {
       groupRef.current.rotation.y += CONFIG.rotationSpeed;
     }
 
-    // Speaking response (body emphasis)
+    /* Breathing + sway */
     if (vrm?.scene) {
-      const targetScale = isSpeaking ? 1.05 : 1;
-      vrm.scene.scale.lerp(
-        { x: targetScale, y: targetScale, z: targetScale } as any,
-        0.1,
-      );
+      vrm.scene.scale.y = 1 + Math.sin(t * 2) * 0.04;
+      vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.08;
+    }
 
+    /* Lip sync */
+    if (vrm?.expressionManager) {
       if (isSpeaking) {
-        vrm.scene.rotation.z = Math.sin(t * 6) * 0.05;
+        const mouthOpen = (Math.sin(t * 15) + 1) / 2;
+        vrm.expressionManager.setValue("aa", mouthOpen * 0.6);
       } else {
-        vrm.scene.rotation.z *= 0.9;
+        vrm.expressionManager.setValue("aa", 0);
+      }
+    }
+
+    /* Natural right-hand speaking gesture (FIXED AXES) */
+    if (vrm?.humanoid) {
+      const upperArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+      const lowerArm = vrm.humanoid.getNormalizedBoneNode("rightLowerArm");
+
+      if (upperArm) {
+        const target = isSpeaking ? -0.8 : 0; // downward
+        upperArm.rotation.z += (target - upperArm.rotation.z) * 0.1;
+        upperArm.rotation.y = isSpeaking ? Math.sin(t * 4) * 0.05 : 0;
+      }
+
+      if (lowerArm) {
+        const bend = isSpeaking ? -0.6 : 0; // elbow bend
+        lowerArm.rotation.z += (bend - lowerArm.rotation.z) * 0.1;
+      }
+    }
+
+    /* Subtle head response */
+    if (vrm?.humanoid) {
+      const head = vrm.humanoid.getNormalizedBoneNode("head");
+      if (head) {
+        head.rotation.x = isSpeaking
+          ? Math.sin(t * 4) * 0.08
+          : head.rotation.x * 0.9;
       }
     }
 
