@@ -1,5 +1,31 @@
 "use client";
 
+/**
+ * ============================================
+ * ObjectA - VRM Avatar Component
+ * ============================================
+ *
+ * This component loads and animates a VRM 3D avatar.
+ *
+ * WHAT IS VRM?
+ * - VRM is a 3D avatar format popular in Japan
+ * - It includes bones (skeleton), expressions (face), and textures
+ * - You can create VRM avatars with VRoid Studio (free)
+ *
+ * WHAT THIS FILE DOES:
+ * 1. Loads a VRM model from /public folder
+ * 2. Loads a VRMA animation file
+ * 3. Plays animation when speaking
+ * 4. Adds idle animations (breathing, blinking, sway)
+ * 5. Shows speech bubble when talking
+ *
+ * HOW TO CUSTOMIZE:
+ * - Change CONFIG.modelPath to use different avatar
+ * - Change CONFIG.animationPath to use different animation
+ * - Adjust CONFIG.position to move avatar
+ * - Adjust CONFIG.scale to resize avatar
+ */
+
 import { useRef, useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, AnimationMixer, AnimationAction } from "three";
@@ -8,31 +34,42 @@ import { VRMLoaderPlugin, VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from "@pixiv/three-vrm-animation";
 import { Html } from "@react-three/drei";
 
-// ObjectA constants - customize these!
+// ============================================
+// CONFIG - Change these values to customize!
+// ============================================
 const CONFIG = {
-  modelPath: "/ninja-girl.vrm",
-  animationPath: "/VRMA_03_peace_sign.vrma",
-  position: [-2, -1.5, 0] as [number, number, number],
-  scale: 1.5,
-  rotationSpeed: 0.005,
+  modelPath: "/ninja-girl.vrm",           // VRM file in /public folder
+  animationPath: "/VRMA_03_peace_sign.vrma", // VRMA animation file
+  position: [-2, -1.5, 0] as [number, number, number], // [x, y, z] position
+  scale: 1.5,                              // avatar size
+  rotationSpeed: 0.005,                    // how fast avatar rotates
 };
 
+// ============================================
+// PROPS - Data passed from parent (Scene.tsx)
+// ============================================
 interface ObjectAProps {
-  isSpeaking?: boolean;
-  isListening?: boolean;
-  text?: string;
+  isSpeaking?: boolean;  // true when this avatar is talking
+  isListening?: boolean; // true when OTHER avatar is talking
+  text?: string;         // text to show in speech bubble
 }
 
 export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: ObjectAProps) {
-  const groupRef = useRef<Group>(null);
-  const [vrm, setVrm] = useState<VRM | null>(null);
-  const [mixer, setMixer] = useState<AnimationMixer | null>(null);
-  const [speakAction, setSpeakAction] = useState<AnimationAction | null>(null);
+  // ============================================
+  // STATE - Variables that can change over time
+  // ============================================
+  const groupRef = useRef<Group>(null);                              // reference to 3D group
+  const [vrm, setVrm] = useState<VRM | null>(null);                  // loaded VRM model
+  const [mixer, setMixer] = useState<AnimationMixer | null>(null);   // controls animations
+  const [speakAction, setSpeakAction] = useState<AnimationAction | null>(null); // speaking animation
 
-  // Load VRM model
+  // ============================================
+  // LOAD VRM MODEL
+  // Runs once when component mounts
+  // ============================================
   useEffect(() => {
     const loader = new GLTFLoader();
-    loader.register((parser) => new VRMLoaderPlugin(parser));
+    loader.register((parser) => new VRMLoaderPlugin(parser)); // add VRM support
 
     loader.load(
       CONFIG.modelPath,
@@ -40,7 +77,7 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
         const loadedVrm = gltf.userData.vrm as VRM;
         setVrm(loadedVrm);
 
-        // Create mixer for animations
+        // AnimationMixer is needed to play animations
         const newMixer = new AnimationMixer(loadedVrm.scene);
         setMixer(newMixer);
       },
@@ -49,21 +86,25 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
     );
   }, []);
 
-  // Load VRMA animation
+  // ============================================
+  // LOAD VRMA ANIMATION
+  // Runs after VRM and mixer are ready
+  // ============================================
   useEffect(() => {
-    if (!vrm || !mixer) return;
+    if (!vrm || !mixer) return; // wait until VRM is loaded
 
     const loader = new GLTFLoader();
-    loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+    loader.register((parser) => new VRMAnimationLoaderPlugin(parser)); // add VRMA support
 
     loader.load(
       CONFIG.animationPath,
       (gltf) => {
         const vrmAnimation = gltf.userData.vrmAnimations?.[0];
         if (vrmAnimation) {
+          // Convert VRMA to Three.js animation clip
           const clip = createVRMAnimationClip(vrmAnimation, vrm);
           const action = mixer.clipAction(clip);
-          action.setLoop(2201, Infinity); // THREE.LoopRepeat
+          action.setLoop(2201, Infinity); // loop forever (2201 = THREE.LoopRepeat)
           setSpeakAction(action);
         }
       },
@@ -72,110 +113,152 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
     );
   }, [vrm, mixer]);
 
-  // Play/stop animation when speaking changes
+  // ============================================
+  // PLAY/STOP ANIMATION
+  // Runs when isSpeaking changes
+  // ============================================
   useEffect(() => {
     if (!speakAction) return;
 
     if (isSpeaking) {
+      // fadeIn(0.3) = smooth transition over 0.3 seconds
       speakAction.reset().fadeIn(0.3).play();
     } else {
       speakAction.fadeOut(0.3);
     }
   }, [isSpeaking, speakAction]);
 
-  // Set arm pose (lower arms by 70 degrees)
+  // ============================================
+  // SET ARM POSE (idle position)
+  // Lowers arms by 70 degrees
+  // ============================================
   useEffect(() => {
     if (!vrm?.humanoid) return;
 
-    const angle = 70 * (Math.PI / 180); // 70 degrees in radians
+    // Convert degrees to radians (Three.js uses radians)
+    // Formula: radians = degrees * (PI / 180)
+    const angle = 70 * (Math.PI / 180);
+
+    // VRM bones: leftUpperArm, rightUpperArm, head, spine, etc.
     const leftArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
     const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
 
-    if (leftArm) leftArm.rotation.z = -angle;
-    if (rightArm) rightArm.rotation.z = angle;
+    // rotation.z = rotate around Z axis (sideways)
+    if (leftArm) leftArm.rotation.z = -angle;  // negative = down for left
+    if (rightArm) rightArm.rotation.z = angle; // positive = down for right
   }, [vrm]);
 
-  // Set expression when speaking changes
+  // ============================================
+  // HAPPY EXPRESSION WHEN SPEAKING
+  // ============================================
   useEffect(() => {
     if (vrm?.expressionManager) {
+      // VRM expressions: happy, angry, sad, relaxed, surprised, blink, aa, ih, ou, ee, oh
+      // setValue(name, weight) - weight is 0 to 1
       vrm.expressionManager.setValue("happy", isSpeaking ? 1 : 0);
     }
   }, [vrm, isSpeaking]);
 
-  // Random blink
+  // ============================================
+  // RANDOM BLINK
+  // Blinks every 3-5 seconds
+  // ============================================
   useEffect(() => {
     if (!vrm?.expressionManager) return;
 
     const blink = () => {
-      vrm.expressionManager.setValue("blink", 1);
-      setTimeout(() => vrm.expressionManager.setValue("blink", 0), 150);
+      vrm.expressionManager.setValue("blink", 1); // close eyes
+      setTimeout(() => vrm.expressionManager.setValue("blink", 0), 150); // open after 150ms
     };
 
+    // setInterval runs function repeatedly
+    // 3000 + random * 2000 = between 3000ms and 5000ms
     const interval = setInterval(blink, 3000 + Math.random() * 2000);
-    return () => clearInterval(interval);
+    return () => clearInterval(interval); // cleanup when component unmounts
   }, [vrm]);
 
+  // ============================================
+  // FRAME LOOP - Runs every frame (~60 times/sec)
+  // This is where continuous animations happen
+  // ============================================
   useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
+    const t = state.clock.elapsedTime; // time since start (in seconds)
 
-    // Breathing + Sway
+    // ------------------------------------------
+    // BREATHING + SWAY (idle animation)
+    // Math.sin() creates smooth wave: -1 to 1
+    // ------------------------------------------
     if (vrm?.scene) {
+      // scale.y oscillates between 0.95 and 1.05 (breathing)
       vrm.scene.scale.y = 1 + Math.sin(t * 2) * 0.05;
+      // rotation.z oscillates (swaying)
       vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.1;
     }
 
-    // Lip sync when speaking
+    // ------------------------------------------
+    // LIP SYNC (mouth moves when speaking)
+    // ------------------------------------------
     if (vrm?.expressionManager) {
       if (isSpeaking) {
-        // Oscillate mouth open/close for talking effect
-        const mouthOpen = (Math.sin(t * 15) + 1) / 2; // 0 to 1, fast oscillation
-        vrm.expressionManager.setValue("aa", mouthOpen * 0.6);
+        // Fast oscillation for mouth open/close
+        // (sin + 1) / 2 converts -1~1 to 0~1
+        const mouthOpen = (Math.sin(t * 15) + 1) / 2;
+        vrm.expressionManager.setValue("aa", mouthOpen * 0.6); // "aa" = mouth open
       } else {
         vrm.expressionManager.setValue("aa", 0);
       }
     }
 
-    // Right arm up when speaking (front motion)
+    // ------------------------------------------
+    // ARM GESTURE (raise arm when speaking)
+    // ------------------------------------------
     if (vrm?.humanoid) {
       const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
       if (rightArm) {
-        const raisedAngle = -120 * (Math.PI / 180); // arm up high, front
+        const raisedAngle = -120 * (Math.PI / 180);
         const targetAngle = isSpeaking ? raisedAngle : 0;
-        rightArm.rotation.x += (targetAngle - rightArm.rotation.x) * 0.1; // smooth transition
+        // Smooth transition: move 10% toward target each frame
+        rightArm.rotation.x += (targetAngle - rightArm.rotation.x) * 0.1;
       }
     }
 
-    // Nod when listening
+    // ------------------------------------------
+    // NOD WHEN LISTENING (other avatar speaks)
+    // ------------------------------------------
     if (vrm?.humanoid) {
       const head = vrm.humanoid.getNormalizedBoneNode("head");
       if (head) {
         if (isListening) {
-          head.rotation.x = Math.sin(t * 4) * 0.15; // nodding
+          head.rotation.x = Math.sin(t * 4) * 0.15; // nodding up/down
         } else {
-          // Smooth return to neutral
-          head.rotation.x *= 0.9;
+          head.rotation.x *= 0.9; // smoothly return to neutral
         }
       }
     }
 
+    // ------------------------------------------
+    // ROTATE AVATAR (slow spin)
+    // ------------------------------------------
     if (groupRef.current) {
       groupRef.current.rotation.y += CONFIG.rotationSpeed;
     }
 
-    // Update animation mixer
-    if (mixer) {
-      mixer.update(delta);
-    }
-    if (vrm) {
-      vrm.update(delta);
-    }
+    // ------------------------------------------
+    // UPDATE SYSTEMS (required every frame)
+    // ------------------------------------------
+    if (mixer) mixer.update(delta);  // update animations
+    if (vrm) vrm.update(delta);      // update VRM internals
   });
 
+  // ============================================
+  // RENDER - What appears in the 3D scene
+  // ============================================
   return (
     <group ref={groupRef} position={CONFIG.position} scale={CONFIG.scale}>
+      {/* The VRM model */}
       {vrm && <primitive object={vrm.scene} />}
 
-      {/* Speech bubble */}
+      {/* Speech bubble (only shows when speaking) */}
       {isSpeaking && (
         <Html position={[0, 2, 0]} center>
           <div className="bg-white px-4 py-2 rounded-xl text-lg font-bold whitespace-nowrap shadow-lg">
