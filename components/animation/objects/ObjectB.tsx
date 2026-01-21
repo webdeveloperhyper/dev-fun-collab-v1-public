@@ -2,13 +2,18 @@
 
 import { useRef, useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group } from "three";
+import { Group, AnimationMixer, AnimationAction } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRM } from "@pixiv/three-vrm";
+import {
+  VRMAnimationLoaderPlugin,
+  createVRMAnimationClip,
+} from "@pixiv/three-vrm-animation";
 import { Html } from "@react-three/drei";
 
 const CONFIG = {
   modelPath: "/Miku.vrm",
+  animationPath: "/VRMA_07_greeting.vrma", // 👈 cute default
   position: [2, -1.5, 0] as [number, number, number],
   scale: 1.5,
   rotationSpeed: 0.004,
@@ -22,8 +27,10 @@ interface ObjectBProps {
 export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
   const groupRef = useRef<Group>(null);
   const [vrm, setVrm] = useState<VRM | null>(null);
+  const [mixer, setMixer] = useState<AnimationMixer | null>(null);
+  const [speakAction, setSpeakAction] = useState<AnimationAction | null>(null);
 
-  /* ------------------ Load VRM ------------------ */
+  /* ---------- Load VRM ---------- */
   useEffect(() => {
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -33,113 +40,119 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
       (gltf) => {
         const loadedVrm = gltf.userData.vrm as VRM;
 
-        // Prevent frustum culling bugs
         loadedVrm.scene.traverse((obj) => {
           obj.frustumCulled = false;
         });
 
         setVrm(loadedVrm);
+        setMixer(new AnimationMixer(loadedVrm.scene));
       },
       undefined,
-      (error) => console.error("Error loading VRM:", error),
+      (err) => console.error("VRM load error", err),
     );
   }, []);
 
-  /* ------------------ Idle pose (arms down) ------------------ */
+  /* ---------- Load VRMA ---------- */
+  useEffect(() => {
+    if (!vrm || !mixer) return;
+
+    const loader = new GLTFLoader();
+    loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+
+    loader.load(
+      CONFIG.animationPath,
+      (gltf) => {
+        const vrmAnim = gltf.userData.vrmAnimations?.[0];
+        if (!vrmAnim) return;
+
+        const clip = createVRMAnimationClip(vrmAnim, vrm);
+        const action = mixer.clipAction(clip);
+        action.setLoop(2201, Infinity); // LoopRepeat
+        setSpeakAction(action);
+      },
+      undefined,
+      (err) => console.error("VRMA load error", err),
+    );
+  }, [vrm, mixer]);
+
+  /* ---------- Base idle pose (arms down) ---------- */
   useEffect(() => {
     if (!vrm?.humanoid) return;
 
     const angle = 70 * (Math.PI / 180);
 
-    const leftArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
-    const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+    const leftUpperArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
+    const rightUpperArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
 
-    if (leftArm) leftArm.rotation.z = -angle;
-    if (rightArm) rightArm.rotation.z = angle;
+    if (leftUpperArm) leftUpperArm.rotation.z = -angle;
+    if (rightUpperArm) rightUpperArm.rotation.z = angle;
   }, [vrm]);
 
-  /* ------------------ Smile when speaking ------------------ */
+  /* ---------- Play / stop on speaking ---------- */
   useEffect(() => {
-    if (!vrm?.expressionManager) return;
-    vrm.expressionManager.setValue("happy", isSpeaking ? 1 : 0);
-  }, [vrm, isSpeaking]);
+    if (!speakAction) return;
 
-  /* ------------------ Random blink ------------------ */
+    if (isSpeaking) {
+      speakAction.reset().fadeIn(0.25).play();
+    } else {
+      speakAction.fadeOut(0.25);
+    }
+  }, [isSpeaking, speakAction]);
+
+  /* ---------- Blink ---------- */
   useEffect(() => {
-    if (!vrm?.expressionManager) return;
+    const expressions = vrm?.expressionManager;
+    if (!expressions) return;
 
     const blink = () => {
-      vrm.expressionManager.setValue("blink", 1);
-      setTimeout(() => vrm.expressionManager.setValue("blink", 0), 140);
+      expressions.setValue("blink", 1);
+      setTimeout(() => expressions.setValue("blink", 0), 140);
     };
 
     const interval = setInterval(blink, 3000 + Math.random() * 2000);
     return () => clearInterval(interval);
   }, [vrm]);
 
-  /* ------------------ Frame loop ------------------ */
+  /* ---------- Frame loop ---------- */
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
 
-    /* Scene rotation */
     if (groupRef.current) {
       groupRef.current.rotation.y += CONFIG.rotationSpeed;
     }
 
-    /* Breathing + sway */
-    if (vrm?.scene) {
-      vrm.scene.scale.y = 1 + Math.sin(t * 2) * 0.04;
-      vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.08;
-    }
+    /* Facial expression + lip sync */
+    const expressions = vrm?.expressionManager;
+    if (expressions) {
+      expressions.setValue("happy", isSpeaking ? 1 : 0);
 
-    /* Lip sync */
-    if (vrm?.expressionManager) {
       if (isSpeaking) {
-        const mouthOpen = (Math.sin(t * 15) + 1) / 2;
-        vrm.expressionManager.setValue("aa", mouthOpen * 0.6);
+        const mouth = (Math.sin(t * 15) + 1) / 2;
+        expressions.setValue("aa", mouth * 0.6);
       } else {
-        vrm.expressionManager.setValue("aa", 0);
+        expressions.setValue("aa", 0);
       }
     }
 
-    /* Natural right-hand speaking gesture (FIXED AXES) */
-    if (vrm?.humanoid) {
-      const upperArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-      const lowerArm = vrm.humanoid.getNormalizedBoneNode("rightLowerArm");
-
-      if (upperArm) {
-        const target = isSpeaking ? -0.8 : 0; // downward
-        upperArm.rotation.z += (target - upperArm.rotation.z) * 0.1;
-        upperArm.rotation.y = isSpeaking ? Math.sin(t * 4) * 0.05 : 0;
-      }
-
-      if (lowerArm) {
-        const bend = isSpeaking ? -0.6 : 0; // elbow bend
-        lowerArm.rotation.z += (bend - lowerArm.rotation.z) * 0.1;
-      }
-    }
-
-    /* Subtle head response */
+    /* Subtle head motion (layered on top of VRMA) */
     if (vrm?.humanoid) {
       const head = vrm.humanoid.getNormalizedBoneNode("head");
-      if (head) {
-        head.rotation.x = isSpeaking
-          ? Math.sin(t * 4) * 0.08
-          : head.rotation.x * 0.9;
+      if (head && !isSpeaking) {
+        head.rotation.x = Math.sin(t * 1.5) * 0.05;
       }
     }
 
-    vrm?.update(delta);
+    if (mixer) mixer.update(delta);
+    if (vrm) vrm.update(delta);
   });
 
   return (
     <group ref={groupRef} position={CONFIG.position} scale={CONFIG.scale}>
       {vrm && <primitive object={vrm.scene} />}
 
-      {/* Speech bubble */}
       {isSpeaking && (
         <Html position={[0, 2, 0]} center>
-          <div className="bg-white px-4 py-2 rounded-xl text-lg font-bold whitespace-nowrap shadow-lg">
+          <div className="bg-white px-4 py-2 rounded-xl text-lg font-bold shadow-lg">
             {text}
           </div>
         </Html>
