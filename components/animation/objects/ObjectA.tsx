@@ -40,9 +40,9 @@ import { Html } from "@react-three/drei";
 const CONFIG = {
   modelPath: "/ninja-girl.vrm",           // VRM file in /public folder
   animationPath: "/VRMA_03_peace_sign.vrma", // VRMA animation file
-  position: [-2, -1.5, 0] as [number, number, number], // [x, y, z] position
-  scale: 1.5,                              // avatar size
-  rotationSpeed: 0.005,                    // how fast avatar rotates
+  position: [-1.5, -2.5, 0] as [number, number, number], // [x, y, z] position
+  scale: 2.5,                              // avatar size
+  facingAngle: 0.4,                        // face slightly right (toward ObjectB)
 };
 
 // ============================================
@@ -190,9 +190,9 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
     // ------------------------------------------
     if (vrm?.scene) {
       // scale.y oscillates between 0.95 and 1.05 (breathing)
-      vrm.scene.scale.y = 1 + Math.sin(t * 2) * 0.05;
+      vrm.scene.scale.y = 1 + Math.sin(t * 2) * 0.01;
       // rotation.z oscillates (swaying)
-      vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.1;
+      vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.02;
     }
 
     // ------------------------------------------
@@ -237,13 +237,6 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
     }
 
     // ------------------------------------------
-    // ROTATE AVATAR (slow spin)
-    // ------------------------------------------
-    if (groupRef.current) {
-      groupRef.current.rotation.y += CONFIG.rotationSpeed;
-    }
-
-    // ------------------------------------------
     // UPDATE SYSTEMS (required every frame)
     // ------------------------------------------
     if (mixer) mixer.update(delta);  // update animations
@@ -254,13 +247,13 @@ export function ObjectA({ isSpeaking = false, isListening = false, text = "" }: 
   // RENDER - What appears in the 3D scene
   // ============================================
   return (
-    <group ref={groupRef} position={CONFIG.position} scale={CONFIG.scale}>
+    <group ref={groupRef} position={CONFIG.position} scale={CONFIG.scale} rotation={[0, CONFIG.facingAngle, 0]}>
       {/* The VRM model */}
       {vrm && <primitive object={vrm.scene} />}
 
       {/* Speech bubble (only shows when speaking) */}
       {isSpeaking && (
-        <Html position={[0, 2, 0]} center>
+        <Html position={[0, 1.7, 0]} center>
           <div className="bg-white px-4 py-2 rounded-xl text-lg font-bold whitespace-nowrap shadow-lg">
             {text}
           </div>
