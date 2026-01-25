@@ -2,7 +2,14 @@
 
 import { useRef, useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group, AnimationMixer, AnimationAction } from "three";
+import {
+  Group,
+  AnimationMixer,
+  AnimationAction,
+  LoopRepeat,
+  LoopOnce,
+  AnimationActionLoopStyles,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRM } from "@pixiv/three-vrm";
 import {
@@ -17,7 +24,7 @@ import { Html } from "@react-three/drei";
 const CONFIG = {
   modelPath: "/Miku.vrm",
 
-  // VRMA gestures
+  idleAnimation: "/VRMA_06_model_pose.vrma",
   helloAnimation: "/VRMA_04_shoot.vrma",
   goodbyeAnimation: "/VRMA_03_peace_sign.vrma",
 
@@ -43,35 +50,33 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
   const [vrm, setVrm] = useState<VRM | null>(null);
   const [mixer, setMixer] = useState<AnimationMixer | null>(null);
 
-  const [helloAction, setHelloAction] = useState<AnimationAction | null>(null);
-  const [byeAction, setByeAction] = useState<AnimationAction | null>(null);
+  const idleAction = useRef<AnimationAction | null>(null);
+  const helloAction = useRef<AnimationAction | null>(null);
+  const byeAction = useRef<AnimationAction | null>(null);
+
+  const activeGesture = useRef<"hello" | "goodbye" | null>(null);
 
   /* ============================================
-     LOAD VRM MODEL
+     LOAD VRM
   ============================================ */
   useEffect(() => {
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
 
-    loader.load(
-      CONFIG.modelPath,
-      (gltf) => {
-        const loadedVrm = gltf.userData.vrm as VRM;
+    loader.load(CONFIG.modelPath, (gltf) => {
+      const loadedVrm = gltf.userData.vrm as VRM;
 
-        loadedVrm.scene.traverse((obj) => {
-          obj.frustumCulled = false;
-        });
+      loadedVrm.scene.traverse((o) => {
+        o.frustumCulled = false;
+      });
 
-        setVrm(loadedVrm);
-        setMixer(new AnimationMixer(loadedVrm.scene));
-      },
-      undefined,
-      (err) => console.error("VRM load error:", err),
-    );
+      setVrm(loadedVrm);
+      setMixer(new AnimationMixer(loadedVrm.scene));
+    });
   }, []);
 
   /* ============================================
-     LOAD VRMA GESTURES
+     LOAD VRMA ANIMATIONS
   ============================================ */
   useEffect(() => {
     if (!vrm || !mixer) return;
@@ -79,82 +84,86 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
 
-    const loadGesture = (
+    const loadAction = (
       path: string,
-      setter: (a: AnimationAction) => void,
+      loop: AnimationActionLoopStyles,
+      onLoad: (a: AnimationAction) => void,
     ) => {
-      loader.load(
-        path,
-        (gltf) => {
-          const vrmAnim = gltf.userData.vrmAnimations?.[0];
-          if (!vrmAnim) return;
+      loader.load(path, (gltf) => {
+        const anim = gltf.userData.vrmAnimations?.[0];
+        if (!anim) return;
 
-          const clip = createVRMAnimationClip(vrmAnim, vrm);
-          const action = mixer.clipAction(clip);
+        const clip = createVRMAnimationClip(anim, vrm);
+        const action = mixer.clipAction(clip);
 
-          action.setLoop(2200, 1); // LoopOnce
-          action.clampWhenFinished = true;
+        action.enabled = true;
+        action.setLoop(loop, loop === LoopRepeat ? Infinity : 1);
+        action.clampWhenFinished = true;
 
-          setter(action);
-        },
-        undefined,
-        (err) => console.error("VRMA load error:", path, err),
-      );
+        onLoad(action);
+      });
     };
 
-    loadGesture(CONFIG.helloAnimation, setHelloAction);
-    loadGesture(CONFIG.goodbyeAnimation, setByeAction);
+    loadAction(CONFIG.idleAnimation, LoopRepeat, (a) => {
+      idleAction.current = a;
+      a.setEffectiveWeight(1);
+      a.play();
+    });
+
+    loadAction(CONFIG.helloAnimation, LoopOnce, (a) => {
+      helloAction.current = a;
+    });
+
+    loadAction(CONFIG.goodbyeAnimation, LoopOnce, (a) => {
+      byeAction.current = a;
+    });
   }, [vrm, mixer]);
 
   /* ============================================
-     BASE IDLE POSE (ARMS DOWN)
+     GESTURE CONTROL
   ============================================ */
   useEffect(() => {
-    if (!vrm?.humanoid) return;
-
-    const angle = 70 * (Math.PI / 180);
-    const leftArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
-    const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-
-    if (leftArm) leftArm.rotation.z = -angle;
-    if (rightArm) rightArm.rotation.z = angle;
-  }, [vrm]);
-
-  /* ============================================
-     PLAY CORRECT GESTURE
-  ============================================ */
-  useEffect(() => {
-    if (!helloAction || !byeAction) return;
-
-    // stop everything first
-    helloAction.stop();
-    byeAction.stop();
-
-    if (!isSpeaking) return;
+    if (!idleAction.current) return;
 
     const lower = text.toLowerCase();
 
-    if (lower.includes("hello")) {
-      helloAction.reset().fadeIn(0.25).play();
-    } else if (lower.includes("goodbye")) {
-      byeAction.reset().fadeIn(0.25).play();
+    if (!isSpeaking) {
+      activeGesture.current = null;
+
+      helloAction.current?.fadeOut(0.3);
+      byeAction.current?.fadeOut(0.3);
+
+      idleAction.current.setEffectiveWeight(1);
+      return;
     }
-  }, [isSpeaking, text, helloAction, byeAction]);
+
+    idleAction.current.setEffectiveWeight(0.3);
+
+    if (lower.includes("hello") && activeGesture.current !== "hello") {
+      activeGesture.current = "hello";
+      helloAction.current?.reset().setEffectiveWeight(1).fadeIn(0.25).play();
+    }
+
+    if (lower.includes("goodbye") && activeGesture.current !== "goodbye") {
+      activeGesture.current = "goodbye";
+      byeAction.current?.reset().setEffectiveWeight(1).fadeIn(0.25).play();
+    }
+  }, [isSpeaking, text]);
 
   /* ============================================
      BLINK
   ============================================ */
   useEffect(() => {
-    const expressions = vrm?.expressionManager;
-    if (!expressions) return;
+    const exp = vrm?.expressionManager;
+    if (!exp) return;
 
     const blink = () => {
-      expressions.setValue("blink", 1);
-      setTimeout(() => expressions.setValue("blink", 0), 140);
+      exp.setValue("blink", 1);
+      setTimeout(() => exp.setValue("blink", 0), 140);
     };
 
-    const interval = setInterval(blink, 3000 + Math.random() * 2000);
-    return () => clearInterval(interval);
+    const id = setInterval(blink, 3000 + Math.random() * 2000);
+    return () => clearInterval(id);
   }, [vrm]);
 
   /* ============================================
@@ -163,39 +172,20 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
 
-    /* Facial expression + lip sync */
-    const expressions = vrm?.expressionManager;
-    if (expressions) {
-      expressions.setValue("happy", isSpeaking ? 1 : 0);
-
-      if (isSpeaking) {
-        const mouth = (Math.sin(t * 15) + 1) / 2;
-        expressions.setValue("aa", mouth * 0.6);
-      } else {
-        expressions.setValue("aa", 0);
-      }
+    const exp = vrm?.expressionManager;
+    if (exp) {
+      exp.setValue("happy", isSpeaking ? 1 : 0);
+      exp.setValue("aa", isSpeaking ? ((Math.sin(t * 15) + 1) / 2) * 0.6 : 0);
     }
 
-    /* Head tilt */
-    if (vrm?.humanoid) {
+    // subtle idle personality
+    if (vrm?.humanoid && !isSpeaking) {
       const head = vrm.humanoid.getNormalizedBoneNode("head");
-      if (head) {
-        head.rotation.z = isSpeaking
-          ? Math.sin(t * 1.2) * 0.12
-          : head.rotation.z * 0.9;
-      }
+      if (head) head.rotation.z = Math.sin(t * 1.2) * 0.05;
     }
 
-    /* Torso lean */
-    if (vrm?.humanoid && isSpeaking) {
-      const spine = vrm.humanoid.getNormalizedBoneNode("spine");
-      if (spine) {
-        spine.rotation.x = Math.sin(t * 2) * 0.08;
-      }
-    }
-
-    if (mixer) mixer.update(delta);
-    if (vrm) vrm.update(delta);
+    mixer?.update(delta);
+    vrm?.update(delta);
   });
 
   /* ============================================
