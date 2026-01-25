@@ -11,26 +11,44 @@ import {
 } from "@pixiv/three-vrm-animation";
 import { Html } from "@react-three/drei";
 
+/* ============================================
+   CONFIG
+============================================ */
 const CONFIG = {
   modelPath: "/Miku.vrm",
-  animationPath: "/VRMA_07_greeting.vrma", // 👈 cute default
-  position: [2, -1.5, 0] as [number, number, number],
-  scale: 1.5,
-  rotationSpeed: 0.004,
+
+  // VRMA gestures
+  helloAnimation: "/VRMA_04_shoot.vrma",
+  goodbyeAnimation: "/VRMA_03_peace_sign.vrma",
+
+  position: [2, -2.7, 0] as [number, number, number],
+  scale: 2.3,
+  facingAngle: -0.35,
 };
 
+/* ============================================
+   PROPS
+============================================ */
 interface ObjectBProps {
   isSpeaking?: boolean;
   text?: string;
 }
 
+/* ============================================
+   COMPONENT
+============================================ */
 export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
   const groupRef = useRef<Group>(null);
+
   const [vrm, setVrm] = useState<VRM | null>(null);
   const [mixer, setMixer] = useState<AnimationMixer | null>(null);
-  const [speakAction, setSpeakAction] = useState<AnimationAction | null>(null);
 
-  /* ---------- Load VRM ---------- */
+  const [helloAction, setHelloAction] = useState<AnimationAction | null>(null);
+  const [byeAction, setByeAction] = useState<AnimationAction | null>(null);
+
+  /* ============================================
+     LOAD VRM MODEL
+  ============================================ */
   useEffect(() => {
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -48,58 +66,84 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
         setMixer(new AnimationMixer(loadedVrm.scene));
       },
       undefined,
-      (err) => console.error("VRM load error", err),
+      (err) => console.error("VRM load error:", err),
     );
   }, []);
 
-  /* ---------- Load VRMA ---------- */
+  /* ============================================
+     LOAD VRMA GESTURES
+  ============================================ */
   useEffect(() => {
     if (!vrm || !mixer) return;
 
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
 
-    loader.load(
-      CONFIG.animationPath,
-      (gltf) => {
-        const vrmAnim = gltf.userData.vrmAnimations?.[0];
-        if (!vrmAnim) return;
+    const loadGesture = (
+      path: string,
+      setter: (a: AnimationAction) => void,
+    ) => {
+      loader.load(
+        path,
+        (gltf) => {
+          const vrmAnim = gltf.userData.vrmAnimations?.[0];
+          if (!vrmAnim) return;
 
-        const clip = createVRMAnimationClip(vrmAnim, vrm);
-        const action = mixer.clipAction(clip);
-        action.setLoop(2201, Infinity); // LoopRepeat
-        setSpeakAction(action);
-      },
-      undefined,
-      (err) => console.error("VRMA load error", err),
-    );
+          const clip = createVRMAnimationClip(vrmAnim, vrm);
+          const action = mixer.clipAction(clip);
+
+          action.setLoop(2200, 1); // LoopOnce
+          action.clampWhenFinished = true;
+
+          setter(action);
+        },
+        undefined,
+        (err) => console.error("VRMA load error:", path, err),
+      );
+    };
+
+    loadGesture(CONFIG.helloAnimation, setHelloAction);
+    loadGesture(CONFIG.goodbyeAnimation, setByeAction);
   }, [vrm, mixer]);
 
-  /* ---------- Base idle pose (arms down) ---------- */
+  /* ============================================
+     BASE IDLE POSE (ARMS DOWN)
+  ============================================ */
   useEffect(() => {
     if (!vrm?.humanoid) return;
 
     const angle = 70 * (Math.PI / 180);
+    const leftArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
+    const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
 
-    const leftUpperArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
-    const rightUpperArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-
-    if (leftUpperArm) leftUpperArm.rotation.z = -angle;
-    if (rightUpperArm) rightUpperArm.rotation.z = angle;
+    if (leftArm) leftArm.rotation.z = -angle;
+    if (rightArm) rightArm.rotation.z = angle;
   }, [vrm]);
 
-  /* ---------- Play / stop on speaking ---------- */
+  /* ============================================
+     PLAY CORRECT GESTURE
+  ============================================ */
   useEffect(() => {
-    if (!speakAction) return;
+    if (!helloAction || !byeAction) return;
 
-    if (isSpeaking) {
-      speakAction.reset().fadeIn(0.25).play();
-    } else {
-      speakAction.fadeOut(0.25);
+    // stop everything first
+    helloAction.stop();
+    byeAction.stop();
+
+    if (!isSpeaking) return;
+
+    const lower = text.toLowerCase();
+
+    if (lower.includes("hello")) {
+      helloAction.reset().fadeIn(0.25).play();
+    } else if (lower.includes("goodbye")) {
+      byeAction.reset().fadeIn(0.25).play();
     }
-  }, [isSpeaking, speakAction]);
+  }, [isSpeaking, text, helloAction, byeAction]);
 
-  /* ---------- Blink ---------- */
+  /* ============================================
+     BLINK
+  ============================================ */
   useEffect(() => {
     const expressions = vrm?.expressionManager;
     if (!expressions) return;
@@ -113,13 +157,11 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
     return () => clearInterval(interval);
   }, [vrm]);
 
-  /* ---------- Frame loop ---------- */
+  /* ============================================
+     FRAME LOOP
+  ============================================ */
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
-
-    if (groupRef.current) {
-      groupRef.current.rotation.y += CONFIG.rotationSpeed;
-    }
 
     /* Facial expression + lip sync */
     const expressions = vrm?.expressionManager;
@@ -134,11 +176,21 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
       }
     }
 
-    /* Subtle head motion (layered on top of VRMA) */
+    /* Head tilt */
     if (vrm?.humanoid) {
       const head = vrm.humanoid.getNormalizedBoneNode("head");
-      if (head && !isSpeaking) {
-        head.rotation.x = Math.sin(t * 1.5) * 0.05;
+      if (head) {
+        head.rotation.z = isSpeaking
+          ? Math.sin(t * 1.2) * 0.12
+          : head.rotation.z * 0.9;
+      }
+    }
+
+    /* Torso lean */
+    if (vrm?.humanoid && isSpeaking) {
+      const spine = vrm.humanoid.getNormalizedBoneNode("spine");
+      if (spine) {
+        spine.rotation.x = Math.sin(t * 2) * 0.08;
       }
     }
 
@@ -146,8 +198,16 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
     if (vrm) vrm.update(delta);
   });
 
+  /* ============================================
+     RENDER
+  ============================================ */
   return (
-    <group ref={groupRef} position={CONFIG.position} scale={CONFIG.scale}>
+    <group
+      ref={groupRef}
+      position={CONFIG.position}
+      scale={CONFIG.scale}
+      rotation={[0, CONFIG.facingAngle, 0]}
+    >
       {vrm && <primitive object={vrm.scene} />}
 
       {isSpeaking && (
