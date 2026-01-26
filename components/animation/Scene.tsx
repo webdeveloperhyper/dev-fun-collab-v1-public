@@ -24,7 +24,7 @@
  * Just add more lines to the DIALOGUE array below!
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { ObjectA } from "./objects/ObjectA";
@@ -51,14 +51,15 @@ const SCENE = {
 // ============================================
 // speaker: "A" = ObjectA (left), "B" = ObjectB (right)
 // text: what appears in speech bubble
+// animation: VRMA file name to play
 const DIALOGUE = [
-  { speaker: "A", text: "Hello!" },
-  { speaker: "B", text: "Hello!" },
-  { speaker: "A", text: "Goodbye!" },
-  { speaker: "B", text: "Goodbye!" },
+  { speaker: "A", text: "Hello!", animation: "VRMA_03_peace_sign.vrma" },
+  { speaker: "B", text: "Hello!", animation: "VRMA_04_shoot.vrma" },
+  { speaker: "A", text: "Goodbye!", animation: "VRMA_07_greeting.vrma" },
+  { speaker: "B", text: "Goodbye!", animation: "VRMA_03_peace_sign.vrma" },
   // Add more lines here:
-  // { speaker: "A", text: "Nice to meet you!" },
-  // { speaker: "B", text: "Nice to meet you too!" },
+  // { speaker: "A", text: "Nice to meet you!", animation: "VRMA_03_peace_sign.vrma" },
+  // { speaker: "B", text: "Nice to meet you too!", animation: "VRMA_07_greeting.vrma" },
 ];
 
 export function Scene() {
@@ -67,21 +68,45 @@ export function Scene() {
   // ============================================
   const [currentSpeaker, setCurrentSpeaker] = useState<"A" | "B" | null>(null); // who is talking now
   const [currentText, setCurrentText] = useState<string>("");                   // what they're saying
+  const [currentAnimation, setCurrentAnimation] = useState<string>("");         // which VRMA to play
   const [isPlaying, setIsPlaying] = useState(false);                            // is dialogue running?
+  const [preparingDialogue, setPreparingDialogue] = useState(false);            // waiting for idle to finish
+  const idleReadyResolve = useRef<(() => void) | null>(null);                   // callback when idle finishes
+
+  // ============================================
+  // IDLE READY CALLBACK
+  // Called by ObjectA when idle animation finishes
+  // ============================================
+  const onIdleReady = useCallback(() => {
+    if (idleReadyResolve.current) {
+      idleReadyResolve.current();
+      idleReadyResolve.current = null;
+    }
+  }, []);
 
   // ============================================
   // PLAY DIALOGUE - Runs when button is clicked
   // ============================================
   const playDialogue = useCallback(async () => {
     // Prevent starting if already playing
-    if (isPlaying) return;
+    if (isPlaying || preparingDialogue) return;
+
+    setPreparingDialogue(true);
+
+    // Wait for idle animation to finish
+    await new Promise<void>((resolve) => {
+      idleReadyResolve.current = resolve;
+    });
+
+    setPreparingDialogue(false);
     setIsPlaying(true);
 
     // Loop through each line in the script
     for (const line of DIALOGUE) {
-      // Set who is speaking and what they say
+      // Set who is speaking, what they say, and which animation to play
       setCurrentSpeaker(line.speaker as "A" | "B");
       setCurrentText(line.text);
+      setCurrentAnimation(line.animation);
 
       // Wait 2 seconds (2000ms) while speaking
       await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -89,6 +114,7 @@ export function Scene() {
       // Clear speaker (pause between lines)
       setCurrentSpeaker(null);
       setCurrentText("");
+      setCurrentAnimation("");
 
       // Wait 0.5 seconds between speakers
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -96,7 +122,7 @@ export function Scene() {
 
     // Dialogue finished
     setIsPlaying(false);
-  }, [isPlaying]);
+  }, [isPlaying, preparingDialogue]);
 
   // ============================================
   // RENDER - The actual UI and 3D scene
@@ -108,12 +134,12 @@ export function Scene() {
           ---------------------------------------- */}
       <button
         onClick={playDialogue}
-        disabled={isPlaying}
+        disabled={isPlaying || preparingDialogue}
         className={`absolute top-5 left-1/2 -translate-x-1/2 z-10 px-6 py-3 text-base text-white rounded-lg ${
-          isPlaying ? "bg-gray-500 cursor-not-allowed" : "bg-indigo-600 cursor-pointer"
+          isPlaying || preparingDialogue ? "bg-gray-500 cursor-not-allowed" : "bg-indigo-600 cursor-pointer"
         }`}
       >
-        {isPlaying ? "Playing..." : "Start Dialogue"}
+        {preparingDialogue ? "Preparing..." : isPlaying ? "Playing..." : "Start Dialogue"}
       </button>
 
       {/* ----------------------------------------
@@ -143,6 +169,9 @@ export function Scene() {
           isSpeaking={currentSpeaker === "A"}
           isListening={currentSpeaker === "B"}
           text={currentText}
+          animation={currentSpeaker === "A" ? currentAnimation : ""}
+          preparingDialogue={preparingDialogue}
+          onIdleReady={onIdleReady}
         />
         <ObjectB
           isSpeaking={currentSpeaker === "B"}
