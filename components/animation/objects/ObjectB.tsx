@@ -2,14 +2,7 @@
 
 import { useRef, useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import {
-  Group,
-  AnimationMixer,
-  AnimationAction,
-  LoopRepeat,
-  LoopOnce,
-  AnimationActionLoopStyles,
-} from "three";
+import { Group, AnimationMixer, AnimationAction, LoopOnce } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRM } from "@pixiv/three-vrm";
 import {
@@ -23,11 +16,6 @@ import { Html } from "@react-three/drei";
 ============================================ */
 const CONFIG = {
   modelPath: "/Miku.vrm",
-
-  idleAnimation: "/VRMA_06_model_pose.vrma",
-  helloAnimation: "/VRMA_04_shoot.vrma",
-  goodbyeAnimation: "/VRMA_03_peace_sign.vrma",
-
   position: [2, -2.7, 0] as [number, number, number],
   scale: 2.3,
   facingAngle: -0.35,
@@ -39,116 +27,92 @@ const CONFIG = {
 interface ObjectBProps {
   isSpeaking?: boolean;
   text?: string;
+  animation?: string;
+  onAnimationFinished?: () => void;
 }
 
 /* ============================================
    COMPONENT
 ============================================ */
-export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
+export function ObjectB({
+  isSpeaking = false,
+  text = "",
+  animation = "",
+  onAnimationFinished,
+}: ObjectBProps) {
   const groupRef = useRef<Group>(null);
 
   const [vrm, setVrm] = useState<VRM | null>(null);
   const [mixer, setMixer] = useState<AnimationMixer | null>(null);
 
-  const idleAction = useRef<AnimationAction | null>(null);
-  const helloAction = useRef<AnimationAction | null>(null);
-  const byeAction = useRef<AnimationAction | null>(null);
-
-  const activeGesture = useRef<"hello" | "goodbye" | null>(null);
+  const gestureAction = useRef<AnimationAction | null>(null);
+  const currentAnimationFile = useRef<string>("");
 
   /* ============================================
      LOAD VRM
   ============================================ */
   useEffect(() => {
     const loader = new GLTFLoader();
-    loader.register((parser) => new VRMLoaderPlugin(parser));
+    loader.register((parser: any) => new VRMLoaderPlugin(parser));
 
     loader.load(CONFIG.modelPath, (gltf) => {
-      const loadedVrm = gltf.userData.vrm as VRM;
-
-      loadedVrm.scene.traverse((o) => {
-        o.frustumCulled = false;
-      });
-
-      setVrm(loadedVrm);
-      setMixer(new AnimationMixer(loadedVrm.scene));
+      const loaded = gltf.userData.vrm as VRM;
+      loaded.scene.traverse((o: any) => (o.frustumCulled = false));
+      setVrm(loaded);
+      setMixer(new AnimationMixer(loaded.scene));
     });
   }, []);
+  useEffect(() => {
+    if (!vrm?.humanoid) return;
+
+    const angle = 70 * (Math.PI / 180);
+
+    const leftArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
+    const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+
+    if (leftArm) leftArm.rotation.z = -angle;
+    if (rightArm) rightArm.rotation.z = angle;
+  }, [vrm]);
 
   /* ============================================
-     LOAD VRMA ANIMATIONS
+     LOAD & PLAY VRMA
   ============================================ */
   useEffect(() => {
-    if (!vrm || !mixer) return;
+    if (!vrm || !mixer || !animation || !isSpeaking) return;
 
-    const loader = new GLTFLoader();
-    loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
-
-    const loadAction = (
-      path: string,
-      loop: AnimationActionLoopStyles,
-      onLoad: (a: AnimationAction) => void,
-    ) => {
-      loader.load(path, (gltf) => {
-        const anim = gltf.userData.vrmAnimations?.[0];
-        if (!anim) return;
-
-        const clip = createVRMAnimationClip(anim, vrm);
-        const action = mixer.clipAction(clip);
-
-        action.enabled = true;
-        action.setLoop(loop, loop === LoopRepeat ? Infinity : 1);
-        action.clampWhenFinished = true;
-
-        onLoad(action);
-      });
-    };
-
-    loadAction(CONFIG.idleAnimation, LoopRepeat, (a) => {
-      idleAction.current = a;
-      a.setEffectiveWeight(1);
-      a.play();
-    });
-
-    loadAction(CONFIG.helloAnimation, LoopOnce, (a) => {
-      helloAction.current = a;
-    });
-
-    loadAction(CONFIG.goodbyeAnimation, LoopOnce, (a) => {
-      byeAction.current = a;
-    });
-  }, [vrm, mixer]);
-
-  /* ============================================
-     GESTURE CONTROL
-  ============================================ */
-  useEffect(() => {
-    if (!idleAction.current) return;
-
-    const lower = text.toLowerCase();
-
-    if (!isSpeaking) {
-      activeGesture.current = null;
-
-      helloAction.current?.fadeOut(0.3);
-      byeAction.current?.fadeOut(0.3);
-
-      idleAction.current.setEffectiveWeight(1);
+    if (currentAnimationFile.current === animation && gestureAction.current) {
+      gestureAction.current.reset().play();
       return;
     }
 
-    idleAction.current.setEffectiveWeight(0.3);
+    const loader = new GLTFLoader();
+    loader.register((parser: any) => new VRMAnimationLoaderPlugin(parser));
 
-    if (lower.includes("hello") && activeGesture.current !== "hello") {
-      activeGesture.current = "hello";
-      helloAction.current?.reset().setEffectiveWeight(1).fadeIn(0.25).play();
-    }
+    loader.load(`/${animation}`, (gltf) => {
+      const anim = gltf.userData.vrmAnimations?.[0];
+      if (!anim) return;
 
-    if (lower.includes("goodbye") && activeGesture.current !== "goodbye") {
-      activeGesture.current = "goodbye";
-      byeAction.current?.reset().setEffectiveWeight(1).fadeIn(0.25).play();
-    }
-  }, [isSpeaking, text]);
+      const clip = createVRMAnimationClip(anim, vrm);
+      const action = mixer.clipAction(clip);
+
+      action.setLoop(LoopOnce, 1);
+      action.clampWhenFinished = true;
+
+      gestureAction.current = action;
+      currentAnimationFile.current = animation;
+
+      action.reset().fadeIn(0.25).play();
+
+      action.reset().fadeIn(0.25).play();
+
+      // 🔥 Resolve dialogue after gesture completes (UX-based)
+      const GESTURE_DURATION = 1200; // ms – tweak if needed
+
+      setTimeout(() => {
+        onAnimationFinished?.();
+      }, GESTURE_DURATION);
+    });
+  }, [animation, isSpeaking, vrm, mixer, onAnimationFinished]);
 
   /* ============================================
      BLINK
@@ -176,12 +140,6 @@ export function ObjectB({ isSpeaking = false, text = "" }: ObjectBProps) {
     if (exp) {
       exp.setValue("happy", isSpeaking ? 1 : 0);
       exp.setValue("aa", isSpeaking ? ((Math.sin(t * 15) + 1) / 2) * 0.6 : 0);
-    }
-
-    // subtle idle personality
-    if (vrm?.humanoid && !isSpeaking) {
-      const head = vrm.humanoid.getNormalizedBoneNode("head");
-      if (head) head.rotation.z = Math.sin(t * 1.2) * 0.05;
     }
 
     mixer?.update(delta);
