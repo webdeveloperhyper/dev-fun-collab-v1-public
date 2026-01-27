@@ -55,6 +55,8 @@ const SCENE = {
 const DIALOGUE = [
   { speaker: "A", text: "Hello!", animation: "VRMA_03_peace_sign.vrma" },
   { speaker: "B", text: "Hello!", animation: "VRMA_04_shoot.vrma" },
+  { speaker: "A", text: "I'm Web Developer Hyper.", animation: "VRMA_06_model_pose.vrma" },
+  { speaker: "A", text: "I like to make fun things.", animation: "VRMA_01_show_full_body.vrma" },
   { speaker: "A", text: "Goodbye!", animation: "VRMA_07_greeting.vrma" },
   { speaker: "B", text: "Goodbye!", animation: "VRMA_03_peace_sign.vrma" },
   // Add more lines here:
@@ -72,6 +74,8 @@ export function Scene() {
   const [isPlaying, setIsPlaying] = useState(false);                            // is dialogue running?
   const [preparingDialogue, setPreparingDialogue] = useState(false);            // waiting for idle to finish
   const idleReadyResolve = useRef<(() => void) | null>(null);                   // callback when idle finishes
+  const animationFinishedResolve = useRef<(() => void) | null>(null);           // callback when animation finishes (ObjectA)
+  const animationFinishedResolveB = useRef<(() => void) | null>(null);          // callback for ObjectB (timeout-based)
 
   // ============================================
   // IDLE READY CALLBACK
@@ -82,6 +86,31 @@ export function Scene() {
       idleReadyResolve.current();
       idleReadyResolve.current = null;
     }
+  }, []);
+
+  // ============================================
+  // ANIMATION FINISHED CALLBACK (ObjectA)
+  // Called by ObjectA when gesture animation finishes
+  // ============================================
+  const onAnimationFinished = useCallback(() => {
+    if (animationFinishedResolve.current) {
+      animationFinishedResolve.current();
+      animationFinishedResolve.current = null;
+    }
+  }, []);
+
+  // ============================================
+  // ANIMATION FINISHED CALLBACK (ObjectB)
+  // Uses timeout since ObjectB doesn't have callback yet
+  // ============================================
+  const onAnimationFinishedB = useCallback(() => {
+    // Wait 2 seconds then resolve (temporary until friend implements callback)
+    setTimeout(() => {
+      if (animationFinishedResolveB.current) {
+        animationFinishedResolveB.current();
+        animationFinishedResolveB.current = null;
+      }
+    }, 2000);
   }, []);
 
   // ============================================
@@ -108,8 +137,19 @@ export function Scene() {
       setCurrentText(line.text);
       setCurrentAnimation(line.animation);
 
-      // Wait 2 seconds (2000ms) while speaking
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // Wait for animation to finish
+      // ObjectA uses callback, ObjectB uses timeout
+      if (line.speaker === "A") {
+        await new Promise<void>((resolve) => {
+          animationFinishedResolve.current = resolve;
+        });
+      } else {
+        // ObjectB - use timeout-based callback
+        onAnimationFinishedB();
+        await new Promise<void>((resolve) => {
+          animationFinishedResolveB.current = resolve;
+        });
+      }
 
       // Clear speaker (pause between lines)
       setCurrentSpeaker(null);
@@ -122,7 +162,7 @@ export function Scene() {
 
     // Dialogue finished
     setIsPlaying(false);
-  }, [isPlaying, preparingDialogue]);
+  }, [isPlaying, preparingDialogue, onAnimationFinishedB]);
 
   // ============================================
   // RENDER - The actual UI and 3D scene
@@ -172,6 +212,7 @@ export function Scene() {
           animation={currentSpeaker === "A" ? currentAnimation : ""}
           preparingDialogue={preparingDialogue}
           onIdleReady={onIdleReady}
+          onAnimationFinished={onAnimationFinished}
         />
         <ObjectB
           isSpeaking={currentSpeaker === "B"}

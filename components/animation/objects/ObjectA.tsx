@@ -39,7 +39,7 @@ import { Html } from "@react-three/drei";
 // ============================================
 const CONFIG = {
   modelPath: "/ninja-girl.vrm",           // VRM file in /public folder
-  idleAnimation: "/VRMA_05_spin.vrma",    // idle animation (when not speaking)
+  // idleAnimation: "/VRMA_05_spin.vrma", // DISABLED: using coded idle animation instead
   position: [-1.5, -2.5, 0] as [number, number, number], // [x, y, z] position
   scale: 2.5,                              // avatar size
   facingAngle: 0.4,                        // face slightly right (toward ObjectB)
@@ -55,6 +55,7 @@ interface ObjectAProps {
   animation?: string;    // VRMA file name to play
   preparingDialogue?: boolean; // dialogue button clicked, waiting for idle to finish
   onIdleReady?: () => void;    // callback when idle animation finishes
+  onAnimationFinished?: () => void; // callback when gesture animation finishes
 }
 
 export function ObjectA({
@@ -63,7 +64,8 @@ export function ObjectA({
   text = "",
   animation = "",
   preparingDialogue = false,
-  onIdleReady
+  onIdleReady,
+  onAnimationFinished
 }: ObjectAProps) {
   // ============================================
   // STATE - Variables that can change over time
@@ -99,32 +101,32 @@ export function ObjectA({
   }, []);
 
   // ============================================
-  // LOAD IDLE ANIMATION
-  // Loads only the idle animation on mount
+  // LOAD IDLE ANIMATION - DISABLED
+  // Using simple coded animations (breathing, sway, blink) instead
   // ============================================
-  useEffect(() => {
-    if (!vrm || !mixer) return;
-
-    const loader = new GLTFLoader();
-    loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
-
-    loader.load(
-      CONFIG.idleAnimation,
-      (gltf) => {
-        const vrmAnimation = gltf.userData.vrmAnimations?.[0];
-        if (vrmAnimation) {
-          const clip = createVRMAnimationClip(vrmAnimation, vrm);
-          const action = mixer.clipAction(clip);
-          action.setLoop(2201, Infinity); // LoopRepeat
-          action.setEffectiveWeight(1);
-          action.play();
-          idleAction.current = action;
-        }
-      },
-      undefined,
-      (error) => console.error("Error loading idle VRMA:", error)
-    );
-  }, [vrm, mixer]);
+  // useEffect(() => {
+  //   if (!vrm || !mixer) return;
+  //
+  //   const loader = new GLTFLoader();
+  //   loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+  //
+  //   loader.load(
+  //     CONFIG.idleAnimation,
+  //     (gltf) => {
+  //       const vrmAnimation = gltf.userData.vrmAnimations?.[0];
+  //       if (vrmAnimation) {
+  //         const clip = createVRMAnimationClip(vrmAnimation, vrm);
+  //         const action = mixer.clipAction(clip);
+  //         action.setLoop(2201, Infinity); // LoopRepeat
+  //         action.setEffectiveWeight(1);
+  //         action.play();
+  //         idleAction.current = action;
+  //       }
+  //     },
+  //     undefined,
+  //     (error) => console.error("Error loading idle VRMA:", error)
+  //   );
+  // }, [vrm, mixer]);
 
   // ============================================
   // LOAD GESTURE ANIMATION DYNAMICALLY
@@ -133,10 +135,22 @@ export function ObjectA({
   useEffect(() => {
     if (!vrm || !mixer || !animation || !isSpeaking) return;
 
-    // If this animation is already loaded, skip
+    // If this animation is already loaded, replay it
     if (currentAnimationFile.current === animation && gestureAction.current) {
       gestureAction.current.reset().setEffectiveWeight(1).fadeIn(0.3).play();
-      return;
+
+      // Listen for when animation finishes
+      const onFinished = (e: any) => {
+        if (e.action === gestureAction.current && onAnimationFinished) {
+          onAnimationFinished();
+          mixer.removeEventListener('finished', onFinished);
+        }
+      };
+      mixer.addEventListener('finished', onFinished);
+
+      return () => {
+        mixer.removeEventListener('finished', onFinished);
+      };
     }
 
     const loader = new GLTFLoader();
@@ -156,63 +170,113 @@ export function ObjectA({
           currentAnimationFile.current = animation;
 
           action.reset().setEffectiveWeight(1).fadeIn(0.3).play();
+
+          // Listen for when animation finishes
+          const onFinished = (e: any) => {
+            if (e.action === action && onAnimationFinished) {
+              onAnimationFinished();
+              mixer.removeEventListener('finished', onFinished);
+            }
+          };
+          mixer.addEventListener('finished', onFinished);
         }
       },
       undefined,
       (error) => console.error("Error loading gesture VRMA:", error)
     );
-  }, [vrm, mixer, animation, isSpeaking]);
-
-  // ============================================
-  // PREPARE FOR DIALOGUE
-  // Stops idle animation when dialogue is about to start
-  // ============================================
-  useEffect(() => {
-    if (!preparingDialogue || !idleAction.current || !mixer) return;
-
-    // Change idle to play only once more
-    idleAction.current.setLoop(2202, 1); // LoopOnce
-    idleAction.current.clampWhenFinished = true;
-
-    // Listen for when animation finishes
-    const onFinished = (e: any) => {
-      if (e.action === idleAction.current && onIdleReady) {
-        onIdleReady();
-        mixer.removeEventListener('finished', onFinished);
-      }
-    };
-
-    mixer.addEventListener('finished', onFinished);
 
     return () => {
-      mixer.removeEventListener('finished', onFinished);
+      // Cleanup listener if component unmounts during load
+      if (mixer) {
+        const cleanupListener = (e: any) => {
+          if (e.action === gestureAction.current) {
+            mixer.removeEventListener('finished', cleanupListener);
+          }
+        };
+        mixer.removeEventListener('finished', cleanupListener);
+      }
     };
-  }, [preparingDialogue, mixer, onIdleReady]);
+  }, [vrm, mixer, animation, isSpeaking, onAnimationFinished]);
 
   // ============================================
-  // IDLE/GESTURE CONTROL
-  // Manages switching between idle and gesture animations
+  // PREPARE FOR DIALOGUE - COMMENTED OUT
+  // (Not needed when using coded idle instead of VRMA idle)
   // ============================================
   useEffect(() => {
-    if (!idleAction.current) return;
+    if (!preparingDialogue) return;
 
-    const dialogueActive = isSpeaking || isListening;
+    // Just notify immediately since we're using coded idle
+    if (onIdleReady) {
+      onIdleReady();
+    }
+  }, [preparingDialogue, onIdleReady]);
 
-    // When dialogue is not active, return to idle
-    if (!dialogueActive) {
-      if (gestureAction.current) {
-        gestureAction.current.fadeOut(0.3);
-      }
-      // Restart idle animation with looping
-      idleAction.current.setLoop(2201, Infinity); // LoopRepeat
-      idleAction.current.clampWhenFinished = false;
-      idleAction.current.setEffectiveWeight(1).play();
-      return;
+  // useEffect(() => {
+  //   if (!preparingDialogue || !idleAction.current || !mixer) return;
+  //
+  //   // Change idle to play only once more
+  //   idleAction.current.setLoop(2202, 1); // LoopOnce
+  //   idleAction.current.clampWhenFinished = true;
+  //
+  //   // Listen for when animation finishes
+  //   const onFinished = (e: any) => {
+  //     if (e.action === idleAction.current && onIdleReady) {
+  //       onIdleReady();
+  //       mixer.removeEventListener('finished', onFinished);
+  //     }
+  //   };
+  //
+  //   mixer.addEventListener('finished', onFinished);
+  //
+  //   return () => {
+  //     mixer.removeEventListener('finished', onFinished);
+  //   };
+  // }, [preparingDialogue, mixer, onIdleReady]);
+
+  // ============================================
+  // IDLE/GESTURE CONTROL - COMMENTED OUT
+  // (Using coded idle animations instead of VRMA idle)
+  // ============================================
+  useEffect(() => {
+    // Just handle gesture fade out when switching states
+    if (isListening && gestureAction.current && gestureAction.current.isRunning()) {
+      gestureAction.current.fadeOut(0.6);
     }
 
-    // Stop idle animation during dialogue
-    idleAction.current.stop();
+    // Fade out gesture when done speaking
+    if (!isSpeaking && !isListening && gestureAction.current && gestureAction.current.isRunning()) {
+      gestureAction.current.fadeOut(0.8);
+    }
   }, [isSpeaking, isListening]);
+
+  // useEffect(() => {
+  //   if (!idleAction.current) return;
+  //
+  //   const dialogueActive = isSpeaking || isListening;
+  //
+  //   // When dialogue is not active, return to idle
+  //   if (!dialogueActive) {
+  //     if (gestureAction.current && gestureAction.current.isRunning()) {
+  //       gestureAction.current.fadeOut(0.8);
+  //     }
+  //
+  //     // Restart idle animation with looping
+  //     idleAction.current.setLoop(2201, Infinity); // LoopRepeat
+  //     idleAction.current.clampWhenFinished = false;
+  //     idleAction.current.reset();
+  //     idleAction.current.fadeIn(0.8);
+  //     idleAction.current.play();
+  //     return;
+  //   }
+  //
+  //   // Stop idle animation during dialogue
+  //   idleAction.current.stop();
+  //
+  //   // When switching from speaking to listening, smoothly fade out gesture
+  //   if (isListening && gestureAction.current && gestureAction.current.isRunning()) {
+  //     gestureAction.current.fadeOut(0.6);
+  //   }
+  // }, [isSpeaking, isListening]);
 
   // ============================================
   // SET ARM POSE (idle position)
