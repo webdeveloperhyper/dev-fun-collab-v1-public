@@ -41,7 +41,7 @@ const CONFIG = {
   modelPath: "/ninja-girl.vrm",           // VRM file in /public folder
   // idleAnimation: "/VRMA_05_spin.vrma", // DISABLED: using coded idle animation instead
   position: [-1.5, -2.5, 0] as [number, number, number], // [x, y, z] position
-  scale: 2.5,                              // avatar size
+  scale: 2.3,                              // avatar size
   facingAngle: 0.4,                        // face slightly right (toward ObjectB)
 };
 
@@ -73,7 +73,7 @@ export function ObjectA({
   const groupRef = useRef<Group>(null);                              // reference to 3D group
   const [vrm, setVrm] = useState<VRM | null>(null);                  // loaded VRM model
   const [mixer, setMixer] = useState<AnimationMixer | null>(null);   // controls animations
-  const idleAction = useRef<AnimationAction | null>(null);           // idle animation
+  // const idleAction = useRef<AnimationAction | null>(null);           // idle animation - UNUSED: using coded idle instead of VRMA idle
   const gestureAction = useRef<AnimationAction | null>(null);        // current gesture animation
   const currentAnimationFile = useRef<string>("");                   // currently loaded animation file
 
@@ -139,7 +139,7 @@ export function ObjectA({
     if (currentAnimationFile.current === animation && gestureAction.current) {
       gestureAction.current.reset().setEffectiveWeight(1).fadeIn(0.3).play();
 
-      // Listen for when animation finishes
+      // Listen for when animation finishes (Scene.tsx has timeout as backup)
       const onFinished = (e: any) => {
         if (e.action === gestureAction.current && onAnimationFinished) {
           onAnimationFinished();
@@ -171,7 +171,7 @@ export function ObjectA({
 
           action.reset().setEffectiveWeight(1).fadeIn(0.3).play();
 
-          // Listen for when animation finishes
+          // Listen for when animation finishes (Scene.tsx has timeout as backup)
           const onFinished = (e: any) => {
             if (e.action === action && onAnimationFinished) {
               onAnimationFinished();
@@ -186,7 +186,7 @@ export function ObjectA({
     );
 
     return () => {
-      // Cleanup listener if component unmounts during load
+      // Cleanup listener if component unmounts during animation
       if (mixer) {
         const cleanupListener = (e: any) => {
           if (e.action === gestureAction.current) {
@@ -360,17 +360,18 @@ export function ObjectA({
     }
 
     // ------------------------------------------
-    // ARM GESTURE (raise arm when speaking)
+    // ARM GESTURE (raise arm when speaking) - COMMENTED OUT
+    // This interferes with VRMA gesture animations which control arms
     // ------------------------------------------
-    if (vrm?.humanoid) {
-      const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-      if (rightArm) {
-        const raisedAngle = -120 * (Math.PI / 180);
-        const targetAngle = isSpeaking ? raisedAngle : 0;
-        // Smooth transition: move 10% toward target each frame
-        rightArm.rotation.x += (targetAngle - rightArm.rotation.x) * 0.1;
-      }
-    }
+    // if (vrm?.humanoid) {
+    //   const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+    //   if (rightArm) {
+    //     const raisedAngle = -120 * (Math.PI / 180);
+    //     const targetAngle = isSpeaking ? raisedAngle : 0;
+    //     // Smooth transition: move 10% toward target each frame
+    //     rightArm.rotation.x += (targetAngle - rightArm.rotation.x) * 0.1;
+    //   }
+    // }
 
     // ------------------------------------------
     // NOD WHEN LISTENING (other avatar speaks)

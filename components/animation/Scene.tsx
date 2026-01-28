@@ -53,6 +53,8 @@ export function Scene() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [preparingDialogue, setPreparingDialogue] = useState(false);
 
+  // UNNECESSARY: ObjectA uses coded idle (not VRMA idle), so no need to wait for idle to finish
+  // Kept for backwards compatibility in case we switch back to VRMA idle
   const idleReadyResolve = useRef<(() => void) | null>(null);
   const animationFinishedResolve = useRef<(() => void) | null>(null);
 
@@ -71,6 +73,9 @@ export function Scene() {
 
     setPreparingDialogue(true);
 
+    // UNNECESSARY: Wait for idle animation to finish before starting dialogue
+    // ObjectA uses coded idle (not VRMA idle), so this resolves immediately
+    // Kept for backwards compatibility in case we switch back to VRMA idle
     await new Promise<void>((resolve) => {
       idleReadyResolve.current = resolve;
     });
@@ -83,15 +88,26 @@ export function Scene() {
       setCurrentText(line.text);
       setCurrentAnimation(line.animation);
 
-      await new Promise<void>((resolve) => {
-        animationFinishedResolve.current = resolve;
-      });
+      let animationFinished = false;
+
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          animationFinishedResolve.current = () => {
+            animationFinished = true;
+            resolve();
+          };
+        }),
+        new Promise<void>((resolve) => setTimeout(resolve, 2500))
+      ]);
 
       setCurrentSpeaker(null);
       setCurrentText("");
       setCurrentAnimation("");
 
-      await new Promise((r) => setTimeout(r, 500));
+      // If animation was cut off by timeout, wait for natural fade-out
+      // Otherwise, shorter pause between dialogues
+      const pauseDuration = animationFinished ? 500 : 1000;
+      await new Promise((r) => setTimeout(r, pauseDuration));
     }
 
     setIsPlaying(false);
