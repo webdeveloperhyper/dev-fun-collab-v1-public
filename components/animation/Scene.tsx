@@ -20,30 +20,47 @@ const SCENE = {
 };
 
 const DIALOGUE = [
-  { speaker: "A", text: "Hello!", animation: "VRMA_03_peace_sign.vrma" },
-  { speaker: "B", text: "Hello!", animation: "VRMA_04_shoot.vrma" },
   {
     speaker: "A",
-    text: "I'm Web Developer Hyper.",
+    text: "I'm Web Developer Hyper. I like to make fun things.",
+    animation: "VRMA_03_peace_sign.vrma",
+  },
+  {
+    speaker: "B",
+    text: "Hello! I'm Itsugo. And I like turning ideas into something real.",
+    animation: "VRMA_04_shoot.vrma",
+  },
+  {
+    speaker: "A",
+    text: "Let's work together and make even more fun things.",
     animation: "VRMA_06_model_pose.vrma",
   },
   {
     speaker: "B",
-    text: "I'm Itsugo.",
+    text: "(...He’s always writing silly posts.) Umm...ok... Goodbye ig",
     animation: "VRMA_01_show_full_body.vrma",
   },
   {
     speaker: "A",
-    text: "I like to make fun things.",
+    text: "Noooo, wait! Let me show you what we can build together!",
     animation: "VRMA_01_show_full_body.vrma",
   },
   {
     speaker: "B",
-    text: "And I like turning ideas into something real.",
+    text: "Okay. But if this becomes a startup, I’m blaming you.",
     animation: "VRMA_06_model_pose.vrma",
   },
-  { speaker: "A", text: "Goodbye!", animation: "VRMA_07_greeting.vrma" },
-  { speaker: "B", text: "Goodbye!", animation: "VRMA_03_peace_sign.vrma" },
+  {
+    speaker: "A",
+    text: "That’s a brilliant idea! We can start our own project and make many people have fun!",
+    animation: "VRMA_07_greeting.vrma",
+  },
+  {
+    speaker: "B",
+    text: "You’re very excited. That concerns me.",
+    animation: "VRMA_06_model_pose.vrma",
+    dramaticPause: true,
+  },
 ];
 
 export function Scene() {
@@ -84,6 +101,10 @@ export function Scene() {
     setIsPlaying(true);
 
     for (const line of DIALOGUE) {
+      if (line.dramaticPause) {
+        await new Promise((r) => setTimeout(r, 500));
+      }
+
       setCurrentSpeaker(line.speaker as "A" | "B");
       setCurrentText(line.text);
       setCurrentAnimation(line.animation);
@@ -97,7 +118,7 @@ export function Scene() {
             resolve();
           };
         }),
-        new Promise<void>((resolve) => setTimeout(resolve, 2500))
+        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
       ]);
 
       setCurrentSpeaker(null);

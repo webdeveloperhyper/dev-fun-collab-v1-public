@@ -44,9 +44,27 @@ export function ObjectB({
 
   const [vrm, setVrm] = useState<VRM | null>(null);
   const [mixer, setMixer] = useState<AnimationMixer | null>(null);
+  const [isSighing, setIsSighing] = useState(false);
 
   const gestureAction = useRef<AnimationAction | null>(null);
   const currentAnimationFile = useRef<string>("");
+
+  const isSighLine =
+    text.includes("concerns me") ||
+    text.includes("long week") ||
+    text.includes("none of what");
+
+  useEffect(() => {
+    if (isSpeaking && isSighLine) {
+      setIsSighing(true);
+
+      const timeout = setTimeout(() => {
+        setIsSighing(false);
+      }, 900); // sigh duration
+
+      return () => clearTimeout(timeout);
+    }
+  }, [isSpeaking, isSighLine]);
 
   /* ============================================
      LOAD VRM
@@ -88,6 +106,11 @@ export function ObjectB({
     const loader = new GLTFLoader();
     loader.register((parser: any) => new VRMAnimationLoaderPlugin(parser));
 
+    if (gestureAction.current) {
+      gestureAction.current.stop();
+      gestureAction.current = null;
+    }
+
     loader.load(`/${animation}`, (gltf) => {
       const anim = gltf.userData.vrmAnimations?.[0];
       if (!anim) return;
@@ -96,21 +119,21 @@ export function ObjectB({
       const action = mixer.clipAction(clip);
 
       action.setLoop(LoopOnce, 1);
-      action.clampWhenFinished = true;
+      action.clampWhenFinished = false;
 
       gestureAction.current = action;
       currentAnimationFile.current = animation;
 
       action.reset().fadeIn(0.25).play();
 
-      action.reset().fadeIn(0.25).play();
+      const onFinished = (e: any) => {
+        if (e.action === action && onAnimationFinished) {
+          onAnimationFinished();
+          mixer.removeEventListener("finished", onFinished);
+        }
+      };
 
-      // 🔥 Resolve dialogue after gesture completes (UX-based)
-      const GESTURE_DURATION = 1200; // ms – tweak if needed
-
-      setTimeout(() => {
-        onAnimationFinished?.();
-      }, GESTURE_DURATION);
+      mixer.addEventListener("finished", onFinished);
     });
   }, [animation, isSpeaking, vrm, mixer, onAnimationFinished]);
 
@@ -138,13 +161,51 @@ export function ObjectB({
 
     const exp = vrm?.expressionManager;
     if (exp) {
-      exp.setValue("happy", isSpeaking ? 1 : 0);
-      exp.setValue("aa", isSpeaking ? ((Math.sin(t * 15) + 1) / 2) * 0.6 : 0);
+      if (isSighing) {
+        // half closed eyes
+        exp.setValue("blink", 0.4);
+
+        // soft open mouth (exhale)
+        exp.setValue("aa", 0.2);
+
+        // reduce happy expression
+        exp.setValue("happy", 0.1);
+      } else {
+        exp.setValue("happy", isSpeaking ? 1 : 0);
+        exp.setValue("aa", isSpeaking ? ((Math.sin(t * 15) + 1) / 2) * 0.6 : 0);
+      }
+    }
+
+    if (vrm?.humanoid) {
+      const head = vrm.humanoid.getNormalizedBoneNode("head");
+
+      if (head) {
+        if (isSighing) {
+          head.rotation.x = 0.18; // tilt forward
+        } else {
+          head.rotation.x *= 0.9; // smoothly return
+        }
+      }
+    }
+
+    if (vrm?.scene && !isSpeaking) {
+      vrm.scene.scale.y = 1 + Math.sin(t * 2) * 0.01;
+      vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.02;
     }
 
     mixer?.update(delta);
     vrm?.update(delta);
   });
+
+  useEffect(() => {
+    if (!isSpeaking && gestureAction.current) {
+      gestureAction.current.fadeOut(0.5); // smooth blend
+      setTimeout(() => {
+        gestureAction.current?.stop();
+        gestureAction.current = null;
+      }, 500);
+    }
+  }, [isSpeaking]);
 
   /* ============================================
      RENDER
@@ -160,7 +221,7 @@ export function ObjectB({
 
       {isSpeaking && (
         <Html position={[0, 2, 0]} center>
-          <div className="bg-white px-4 py-2 rounded-xl text-lg font-bold shadow-lg">
+          <div className="bg-white text-gray-700 px-4 py-2 rounded-xl text-lg font-bold whitespace-nowrap shadow-lg">
             {text}
           </div>
         </Html>

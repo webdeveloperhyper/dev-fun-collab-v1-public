@@ -31,30 +31,33 @@ import { useFrame } from "@react-three/fiber";
 import { Group, AnimationMixer, AnimationAction } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRM } from "@pixiv/three-vrm";
-import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from "@pixiv/three-vrm-animation";
+import {
+  VRMAnimationLoaderPlugin,
+  createVRMAnimationClip,
+} from "@pixiv/three-vrm-animation";
 import { Html } from "@react-three/drei";
 
 // ============================================
 // CONFIG - Change these values to customize!
 // ============================================
 const CONFIG = {
-  modelPath: "/ninja-girl.vrm",           // VRM file in /public folder
+  modelPath: "/ninja-girl.vrm", // VRM file in /public folder
   // idleAnimation: "/VRMA_05_spin.vrma", // DISABLED: using coded idle animation instead
   position: [-1.5, -2.5, 0] as [number, number, number], // [x, y, z] position
-  scale: 2.3,                              // avatar size
-  facingAngle: 0.4,                        // face slightly right (toward ObjectB)
+  scale: 2.3, // avatar size
+  facingAngle: 0.4, // face slightly right (toward ObjectB)
 };
 
 // ============================================
 // PROPS - Data passed from parent (Scene.tsx)
 // ============================================
 interface ObjectAProps {
-  isSpeaking?: boolean;  // true when this avatar is talking
+  isSpeaking?: boolean; // true when this avatar is talking
   isListening?: boolean; // true when OTHER avatar is talking
-  text?: string;         // text to show in speech bubble
-  animation?: string;    // VRMA file name to play
+  text?: string; // text to show in speech bubble
+  animation?: string; // VRMA file name to play
   preparingDialogue?: boolean; // dialogue button clicked, waiting for idle to finish
-  onIdleReady?: () => void;    // callback when idle animation finishes
+  onIdleReady?: () => void; // callback when idle animation finishes
   onAnimationFinished?: () => void; // callback when gesture animation finishes
 }
 
@@ -65,17 +68,17 @@ export function ObjectA({
   animation = "",
   preparingDialogue = false,
   onIdleReady,
-  onAnimationFinished
+  onAnimationFinished,
 }: ObjectAProps) {
   // ============================================
   // STATE - Variables that can change over time
   // ============================================
-  const groupRef = useRef<Group>(null);                              // reference to 3D group
-  const [vrm, setVrm] = useState<VRM | null>(null);                  // loaded VRM model
-  const [mixer, setMixer] = useState<AnimationMixer | null>(null);   // controls animations
+  const groupRef = useRef<Group>(null); // reference to 3D group
+  const [vrm, setVrm] = useState<VRM | null>(null); // loaded VRM model
+  const [mixer, setMixer] = useState<AnimationMixer | null>(null); // controls animations
   // const idleAction = useRef<AnimationAction | null>(null);           // idle animation - UNUSED: using coded idle instead of VRMA idle
-  const gestureAction = useRef<AnimationAction | null>(null);        // current gesture animation
-  const currentAnimationFile = useRef<string>("");                   // currently loaded animation file
+  const gestureAction = useRef<AnimationAction | null>(null); // current gesture animation
+  const currentAnimationFile = useRef<string>(""); // currently loaded animation file
 
   // ============================================
   // LOAD VRM MODEL
@@ -96,7 +99,7 @@ export function ObjectA({
         setMixer(newMixer);
       },
       undefined,
-      (error) => console.error("Error loading VRM:", error)
+      (error) => console.error("Error loading VRM:", error),
     );
   }, []);
 
@@ -143,13 +146,13 @@ export function ObjectA({
       const onFinished = (e: any) => {
         if (e.action === gestureAction.current && onAnimationFinished) {
           onAnimationFinished();
-          mixer.removeEventListener('finished', onFinished);
+          mixer.removeEventListener("finished", onFinished);
         }
       };
-      mixer.addEventListener('finished', onFinished);
+      mixer.addEventListener("finished", onFinished);
 
       return () => {
-        mixer.removeEventListener('finished', onFinished);
+        mixer.removeEventListener("finished", onFinished);
       };
     }
 
@@ -175,14 +178,14 @@ export function ObjectA({
           const onFinished = (e: any) => {
             if (e.action === action && onAnimationFinished) {
               onAnimationFinished();
-              mixer.removeEventListener('finished', onFinished);
+              mixer.removeEventListener("finished", onFinished);
             }
           };
-          mixer.addEventListener('finished', onFinished);
+          mixer.addEventListener("finished", onFinished);
         }
       },
       undefined,
-      (error) => console.error("Error loading gesture VRMA:", error)
+      (error) => console.error("Error loading gesture VRMA:", error),
     );
 
     return () => {
@@ -190,10 +193,10 @@ export function ObjectA({
       if (mixer) {
         const cleanupListener = (e: any) => {
           if (e.action === gestureAction.current) {
-            mixer.removeEventListener('finished', cleanupListener);
+            mixer.removeEventListener("finished", cleanupListener);
           }
         };
-        mixer.removeEventListener('finished', cleanupListener);
+        mixer.removeEventListener("finished", cleanupListener);
       }
     };
   }, [vrm, mixer, animation, isSpeaking, onAnimationFinished]);
@@ -239,12 +242,21 @@ export function ObjectA({
   // ============================================
   useEffect(() => {
     // Just handle gesture fade out when switching states
-    if (isListening && gestureAction.current && gestureAction.current.isRunning()) {
+    if (
+      isListening &&
+      gestureAction.current &&
+      gestureAction.current.isRunning()
+    ) {
       gestureAction.current.fadeOut(0.6);
     }
 
     // Fade out gesture when done speaking
-    if (!isSpeaking && !isListening && gestureAction.current && gestureAction.current.isRunning()) {
+    if (
+      !isSpeaking &&
+      !isListening &&
+      gestureAction.current &&
+      gestureAction.current.isRunning()
+    ) {
       gestureAction.current.fadeOut(0.8);
     }
   }, [isSpeaking, isListening]);
@@ -294,7 +306,7 @@ export function ObjectA({
     const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
 
     // rotation.z = rotate around Z axis (sideways)
-    if (leftArm) leftArm.rotation.z = -angle;  // negative = down for left
+    if (leftArm) leftArm.rotation.z = -angle; // negative = down for left
     if (rightArm) rightArm.rotation.z = angle; // positive = down for right
   }, [vrm]);
 
@@ -390,22 +402,27 @@ export function ObjectA({
     // ------------------------------------------
     // UPDATE SYSTEMS (required every frame)
     // ------------------------------------------
-    if (mixer) mixer.update(delta);  // update animations
-    if (vrm) vrm.update(delta);      // update VRM internals
+    if (mixer) mixer.update(delta); // update animations
+    if (vrm) vrm.update(delta); // update VRM internals
   });
 
   // ============================================
   // RENDER - What appears in the 3D scene
   // ============================================
   return (
-    <group ref={groupRef} position={CONFIG.position} scale={CONFIG.scale} rotation={[0, CONFIG.facingAngle, 0]}>
+    <group
+      ref={groupRef}
+      position={CONFIG.position}
+      scale={CONFIG.scale}
+      rotation={[0, CONFIG.facingAngle, 0]}
+    >
       {/* The VRM model */}
       {vrm && <primitive object={vrm.scene} />}
 
       {/* Speech bubble (only shows when speaking) */}
       {isSpeaking && (
         <Html position={[0, 1.7, 0]} center>
-          <div className="bg-white px-4 py-2 rounded-xl text-lg font-bold whitespace-nowrap shadow-lg">
+          <div className="bg-white text-gray-700 px-4 py-2 rounded-xl text-lg font-bold whitespace-nowrap shadow-lg">
             {text}
           </div>
         </Html>
