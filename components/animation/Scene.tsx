@@ -98,6 +98,8 @@ export function Scene() {
   const [currentText, setCurrentText] = useState(""); // what they're saying
   const [currentAnimation, setCurrentAnimation] = useState(""); // animation file name
   const [isPlaying, setIsPlaying] = useState(false); // dialogue is running
+  const [showEnding, setShowEnding] = useState(false); // show "To Be Continued"
+  const [endingFadingOut, setEndingFadingOut] = useState(false); // fade out animation
 
   // Callback system: avatars call this when their animation finishes
   const animationFinishedResolve = useRef<(() => void) | null>(null);
@@ -110,6 +112,7 @@ export function Scene() {
   const playDialogue = useCallback(async () => {
     if (isPlaying) return; // prevent multiple runs
 
+    setShowEnding(false); // reset ending message
     setIsPlaying(true);
 
     // Loop through each dialogue line
@@ -154,6 +157,18 @@ export function Scene() {
     }
 
     setIsPlaying(false); // all done!
+    setShowEnding(true); // show "To Be Continued"
+    setEndingFadingOut(false); // reset fade state
+
+    // Fade out after 3 seconds
+    setTimeout(() => {
+      setEndingFadingOut(true); // start fade-out animation
+      // Hide completely after fade animation completes (2s)
+      setTimeout(() => {
+        setShowEnding(false);
+        setEndingFadingOut(false);
+      }, 2000);
+    }, 3000);
   }, [isPlaying]);
 
   return (
@@ -168,6 +183,20 @@ export function Scene() {
       >
         {isPlaying ? "Talking..." : "Start Talking"}
       </button>
+
+      {/* "To Be Continued" message - shown after dialogue ends */}
+      {showEnding && (
+        <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
+          <div
+            className={`text-white text-6xl font-bold transition-opacity duration-2000 ${
+              endingFadingOut ? "opacity-0" : "opacity-100"
+            }`}
+            style={{ transitionDuration: "2000ms" }}
+          >
+            To Be Continued...
+          </div>
+        </div>
+      )}
 
       {/* 3D Canvas - where the avatars live */}
       <Canvas camera={SCENE.camera}>
