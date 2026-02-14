@@ -104,53 +104,66 @@ export function ObjectA({
   useEffect(() => {
     if (!vrm || !mixer || !animation || !isSpeaking) return;
 
-    // If this animation is already loaded, replay it
+    // If this animation is already loaded, just replay it
     if (currentAnimationFile.current === animation && gestureAction.current) {
+      // Reset and play the animation again
       gestureAction.current.reset().setEffectiveWeight(1).fadeIn(0.3).play();
 
-      // Listen for when animation finishes (Scene.tsx has timeout as backup)
+      // Listen for when animation finishes
+      // The 'finished' event fires when the animation completes
+      // Then we notify Scene.tsx via onAnimationFinished callback
       const onFinished = (e: any) => {
         if (e.action === gestureAction.current && onAnimationFinished) {
-          onAnimationFinished();
-          mixer.removeEventListener("finished", onFinished);
+          onAnimationFinished(); // tell Scene we're done
+          mixer.removeEventListener("finished", onFinished); // cleanup
         }
       };
       mixer.addEventListener("finished", onFinished);
 
+      // Cleanup: remove listener when component unmounts or props change
       return () => {
         mixer.removeEventListener("finished", onFinished);
       };
     }
 
+    // Need to load a new animation file
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
 
     loader.load(
-      `/${animation}`,
+      `/${animation}`, // load VRMA file from /public folder
       (gltf) => {
+        // Extract the animation data from the loaded file
         const vrmAnimation = gltf.userData.vrmAnimations?.[0];
         if (vrmAnimation) {
+          // Convert VRMA animation to Three.js format for this specific VRM
           const clip = createVRMAnimationClip(vrmAnimation, vrm);
           const action = mixer.clipAction(clip);
-          action.setLoop(2202, 1); // LoopOnce
+
+          // Configure animation:
+          // - setLoop(2200, 1) = play once (THREE.LoopOnce)
+          // - clampWhenFinished = stay in final pose when done
+          action.setLoop(2200, 1);
           action.clampWhenFinished = true;
 
+          // Save reference so we can control it later
           gestureAction.current = action;
           currentAnimationFile.current = animation;
 
+          // Start playing: reset → fade in (0.3s) → play
           action.reset().setEffectiveWeight(1).fadeIn(0.3).play();
 
-          // Listen for when animation finishes (Scene.tsx has timeout as backup)
+          // Listen for animation completion
           const onFinished = (e: any) => {
             if (e.action === action && onAnimationFinished) {
-              onAnimationFinished();
+              onAnimationFinished(); // notify Scene.tsx
               mixer.removeEventListener("finished", onFinished);
             }
           };
           mixer.addEventListener("finished", onFinished);
         }
       },
-      undefined,
+      undefined, // progress callback (not used)
       (error) => console.error("Error loading gesture VRMA:", error),
     );
 
@@ -168,27 +181,27 @@ export function ObjectA({
   }, [vrm, mixer, animation, isSpeaking, onAnimationFinished]);
 
   // ============================================
-  // IDLE/GESTURE CONTROL - COMMENTED OUT
-  // (Using coded idle animations instead of VRMA idle)
+  // GESTURE FADE OUT CONTROL
+  // Smoothly transitions gestures when switching states
   // ============================================
   useEffect(() => {
-    // Just handle gesture fade out when switching states
+    // When we start listening (other avatar speaks), fade out our gesture
     if (
       isListening &&
       gestureAction.current &&
       gestureAction.current.isRunning()
     ) {
-      gestureAction.current.fadeOut(0.6);
+      gestureAction.current.fadeOut(0.6); // fade out over 0.6 seconds
     }
 
-    // Fade out gesture when done speaking
+    // When done speaking/listening, fade out gesture smoothly
     if (
       !isSpeaking &&
       !isListening &&
       gestureAction.current &&
       gestureAction.current.isRunning()
     ) {
-      gestureAction.current.fadeOut(0.8);
+      gestureAction.current.fadeOut(0.8); // fade out over 0.8 seconds
     }
   }, [isSpeaking, isListening]);
 
@@ -258,9 +271,14 @@ export function ObjectA({
     // Math.sin() creates smooth wave: -1 to 1
     // ------------------------------------------
     if (vrm?.scene) {
-      // scale.y oscillates between 0.95 and 1.05 (breathing)
+      // Breathing effect: scale up/down vertically
+      // Math.sin(t * 2) oscillates -1 to 1 at speed of 2
+      // Multiply by 0.01 to make it subtle (1% change)
       vrm.scene.scale.y = 1 + Math.sin(t * 2) * 0.01;
-      // rotation.z oscillates (swaying)
+
+      // Gentle sway: rotate left and right
+      // Math.sin(t * 0.5) oscillates slowly (0.5 speed)
+      // Multiply by 0.02 for small rotation angle
       vrm.scene.rotation.z = Math.sin(t * 0.5) * 0.02;
     }
 
@@ -269,12 +287,15 @@ export function ObjectA({
     // ------------------------------------------
     if (vrm?.expressionManager) {
       if (isSpeaking) {
-        // Fast oscillation for mouth open/close
-        // (sin + 1) / 2 converts -1~1 to 0~1
+        // Fast oscillation for mouth open/close effect
+        // Math.sin(t * 15) = fast wave at speed 15
+        // (sin + 1) / 2 = convert range from -1~1 to 0~1
         const mouthOpen = (Math.sin(t * 15) + 1) / 2;
-        vrm.expressionManager.setValue("aa", mouthOpen * 0.6); // "aa" = mouth open
+        // "aa" expression = mouth open shape
+        // Multiply by 0.6 to not open mouth fully (more natural)
+        vrm.expressionManager.setValue("aa", mouthOpen * 0.6);
       } else {
-        vrm.expressionManager.setValue("aa", 0);
+        vrm.expressionManager.setValue("aa", 0); // close mouth
       }
     }
 
@@ -285,9 +306,14 @@ export function ObjectA({
       const head = vrm.humanoid.getNormalizedBoneNode("head");
       if (head) {
         if (isListening) {
-          head.rotation.x = Math.sin(t * 4) * 0.15; // nodding up/down
+          // Nod up and down while listening
+          // Math.sin(t * 4) = oscillate at speed 4
+          // Multiply by 0.15 for rotation angle (in radians)
+          head.rotation.x = Math.sin(t * 4) * 0.15;
         } else {
-          head.rotation.x *= 0.9; // smoothly return to neutral
+          // Smoothly return head to neutral position
+          // Multiply by 0.9 each frame = gradual decrease
+          head.rotation.x *= 0.9;
         }
       }
     }
