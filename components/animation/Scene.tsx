@@ -33,7 +33,7 @@ const DIALOGUE = [
   {
     speaker: "A",
     text: "Let's work together and make even more fun things.",
-    animation: "VRMA_06_model_pose.vrma",
+    animation: "VRMA_02_squat.vrma",
   },
   {
     speaker: "B",
@@ -43,7 +43,7 @@ const DIALOGUE = [
   {
     speaker: "A",
     text: "Noooo, wait! Let me show you what we can build together!",
-    animation: "VRMA_01_show_full_body.vrma",
+    animation: "VRMA_07_greeting.vrma",
   },
   {
     speaker: "B",
@@ -52,13 +52,12 @@ const DIALOGUE = [
   },
   {
     speaker: "A",
-    text: "That’s a brilliant idea! We can start our own project and make many people have fun!",
-    animation: "VRMA_07_greeting.vrma",
+    text: "Brilliant idea! Let’s start our project and make something fun for everyone!",
+    animation: "VRMA_05_spin.vrma",
   },
   {
     speaker: "B",
     text: "You’re very excited. That concerns me.",
-    animation: "VRMA_06_model_pose.vrma",
     dramaticPause: true,
   },
 ];
@@ -118,7 +117,7 @@ export function Scene() {
             resolve();
           };
         }),
-        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+        new Promise<void>((resolve) => setTimeout(resolve, 4000)),
       ]);
 
       setCurrentSpeaker(null);
@@ -140,14 +139,14 @@ export function Scene() {
         onClick={playDialogue}
         disabled={isPlaying || preparingDialogue}
         className={`absolute top-5 left-1/2 -translate-x-1/2 z-10 px-6 py-3 rounded-lg text-white ${
-          isPlaying || preparingDialogue ? "bg-gray-500" : "bg-indigo-600"
+          isPlaying || preparingDialogue ? "bg-gray-500" : "bg-blue-600"
         }`}
       >
         {preparingDialogue
           ? "Preparing..."
           : isPlaying
-            ? "Playing..."
-            : "Start Dialogue"}
+            ? "Talking..."
+            : "Start Talking"}
       </button>
 
       <Canvas camera={SCENE.camera}>
