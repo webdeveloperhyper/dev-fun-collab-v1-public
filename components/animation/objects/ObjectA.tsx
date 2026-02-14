@@ -308,8 +308,8 @@ export function ObjectA({
         if (isListening) {
           // Nod up and down while listening
           // Math.sin(t * 4) = oscillate at speed 4
-          // Multiply by 0.15 for rotation angle (in radians)
-          head.rotation.x = Math.sin(t * 4) * 0.15;
+          // Multiply by 0.3 for rotation angle (in radians) - deeper nod
+          head.rotation.x = Math.sin(t * 4) * 0.3;
         } else {
           // Smoothly return head to neutral position
           // Multiply by 0.9 each frame = gradual decrease
