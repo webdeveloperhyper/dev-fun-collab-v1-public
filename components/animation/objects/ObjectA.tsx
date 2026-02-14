@@ -231,8 +231,13 @@ export function ObjectA({
     if (!vrm?.expressionManager) return;
 
     const blink = () => {
+      if (!vrm?.expressionManager) return;
       vrm.expressionManager.setValue("blink", 1); // close eyes
-      setTimeout(() => vrm.expressionManager.setValue("blink", 0), 150); // open after 150ms
+      setTimeout(() => {
+        if (vrm?.expressionManager) {
+          vrm.expressionManager.setValue("blink", 0);
+        }
+      }, 150); // open after 150ms
     };
 
     // setInterval runs function repeatedly

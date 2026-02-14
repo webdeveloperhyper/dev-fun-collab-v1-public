@@ -87,7 +87,7 @@ export function Scene() {
 
       setCurrentSpeaker(line.speaker as "A" | "B");
       setCurrentText(line.text);
-      setCurrentAnimation(line.animation);
+      setCurrentAnimation(line.animation || "");
 
       let animationFinished = false;
 
