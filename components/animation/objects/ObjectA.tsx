@@ -42,7 +42,6 @@ import { Html } from "@react-three/drei";
 // ============================================
 const CONFIG = {
   modelPath: "/ninja-girl.vrm", // VRM file in /public folder
-  // idleAnimation: "/VRMA_05_spin.vrma", // DISABLED: using coded idle animation instead
   position: [-1.5, -2.5, 0] as [number, number, number], // [x, y, z] position
   scale: 2.3, // avatar size
   facingAngle: 0.4, // face slightly right (toward ObjectB)
@@ -56,8 +55,6 @@ interface ObjectAProps {
   isListening?: boolean; // true when OTHER avatar is talking
   text?: string; // text to show in speech bubble
   animation?: string; // VRMA file name to play
-  preparingDialogue?: boolean; // dialogue button clicked, waiting for idle to finish
-  onIdleReady?: () => void; // callback when idle animation finishes
   onAnimationFinished?: () => void; // callback when gesture animation finishes
 }
 
@@ -66,8 +63,6 @@ export function ObjectA({
   isListening = false,
   text = "",
   animation = "",
-  preparingDialogue = false,
-  onIdleReady,
   onAnimationFinished,
 }: ObjectAProps) {
   // ============================================
@@ -76,7 +71,6 @@ export function ObjectA({
   const groupRef = useRef<Group>(null); // reference to 3D group
   const [vrm, setVrm] = useState<VRM | null>(null); // loaded VRM model
   const [mixer, setMixer] = useState<AnimationMixer | null>(null); // controls animations
-  // const idleAction = useRef<AnimationAction | null>(null);           // idle animation - UNUSED: using coded idle instead of VRMA idle
   const gestureAction = useRef<AnimationAction | null>(null); // current gesture animation
   const currentAnimationFile = useRef<string>(""); // currently loaded animation file
 
@@ -102,34 +96,6 @@ export function ObjectA({
       (error) => console.error("Error loading VRM:", error),
     );
   }, []);
-
-  // ============================================
-  // LOAD IDLE ANIMATION - DISABLED
-  // Using simple coded animations (breathing, sway, blink) instead
-  // ============================================
-  // useEffect(() => {
-  //   if (!vrm || !mixer) return;
-  //
-  //   const loader = new GLTFLoader();
-  //   loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
-  //
-  //   loader.load(
-  //     CONFIG.idleAnimation,
-  //     (gltf) => {
-  //       const vrmAnimation = gltf.userData.vrmAnimations?.[0];
-  //       if (vrmAnimation) {
-  //         const clip = createVRMAnimationClip(vrmAnimation, vrm);
-  //         const action = mixer.clipAction(clip);
-  //         action.setLoop(2201, Infinity); // LoopRepeat
-  //         action.setEffectiveWeight(1);
-  //         action.play();
-  //         idleAction.current = action;
-  //       }
-  //     },
-  //     undefined,
-  //     (error) => console.error("Error loading idle VRMA:", error)
-  //   );
-  // }, [vrm, mixer]);
 
   // ============================================
   // LOAD GESTURE ANIMATION DYNAMICALLY
@@ -202,41 +168,6 @@ export function ObjectA({
   }, [vrm, mixer, animation, isSpeaking, onAnimationFinished]);
 
   // ============================================
-  // PREPARE FOR DIALOGUE - COMMENTED OUT
-  // (Not needed when using coded idle instead of VRMA idle)
-  // ============================================
-  useEffect(() => {
-    if (!preparingDialogue) return;
-
-    // Just notify immediately since we're using coded idle
-    if (onIdleReady) {
-      onIdleReady();
-    }
-  }, [preparingDialogue, onIdleReady]);
-
-  // useEffect(() => {
-  //   if (!preparingDialogue || !idleAction.current || !mixer) return;
-  //
-  //   // Change idle to play only once more
-  //   idleAction.current.setLoop(2202, 1); // LoopOnce
-  //   idleAction.current.clampWhenFinished = true;
-  //
-  //   // Listen for when animation finishes
-  //   const onFinished = (e: any) => {
-  //     if (e.action === idleAction.current && onIdleReady) {
-  //       onIdleReady();
-  //       mixer.removeEventListener('finished', onFinished);
-  //     }
-  //   };
-  //
-  //   mixer.addEventListener('finished', onFinished);
-  //
-  //   return () => {
-  //     mixer.removeEventListener('finished', onFinished);
-  //   };
-  // }, [preparingDialogue, mixer, onIdleReady]);
-
-  // ============================================
   // IDLE/GESTURE CONTROL - COMMENTED OUT
   // (Using coded idle animations instead of VRMA idle)
   // ============================================
@@ -260,35 +191,6 @@ export function ObjectA({
       gestureAction.current.fadeOut(0.8);
     }
   }, [isSpeaking, isListening]);
-
-  // useEffect(() => {
-  //   if (!idleAction.current) return;
-  //
-  //   const dialogueActive = isSpeaking || isListening;
-  //
-  //   // When dialogue is not active, return to idle
-  //   if (!dialogueActive) {
-  //     if (gestureAction.current && gestureAction.current.isRunning()) {
-  //       gestureAction.current.fadeOut(0.8);
-  //     }
-  //
-  //     // Restart idle animation with looping
-  //     idleAction.current.setLoop(2201, Infinity); // LoopRepeat
-  //     idleAction.current.clampWhenFinished = false;
-  //     idleAction.current.reset();
-  //     idleAction.current.fadeIn(0.8);
-  //     idleAction.current.play();
-  //     return;
-  //   }
-  //
-  //   // Stop idle animation during dialogue
-  //   idleAction.current.stop();
-  //
-  //   // When switching from speaking to listening, smoothly fade out gesture
-  //   if (isListening && gestureAction.current && gestureAction.current.isRunning()) {
-  //     gestureAction.current.fadeOut(0.6);
-  //   }
-  // }, [isSpeaking, isListening]);
 
   // ============================================
   // SET ARM POSE (idle position)
@@ -370,20 +272,6 @@ export function ObjectA({
         vrm.expressionManager.setValue("aa", 0);
       }
     }
-
-    // ------------------------------------------
-    // ARM GESTURE (raise arm when speaking) - COMMENTED OUT
-    // This interferes with VRMA gesture animations which control arms
-    // ------------------------------------------
-    // if (vrm?.humanoid) {
-    //   const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-    //   if (rightArm) {
-    //     const raisedAngle = -120 * (Math.PI / 180);
-    //     const targetAngle = isSpeaking ? raisedAngle : 0;
-    //     // Smooth transition: move 10% toward target each frame
-    //     rightArm.rotation.x += (targetAngle - rightArm.rotation.x) * 0.1;
-    //   }
-    // }
 
     // ------------------------------------------
     // NOD WHEN LISTENING (other avatar speaks)

@@ -67,17 +67,8 @@ export function Scene() {
   const [currentText, setCurrentText] = useState("");
   const [currentAnimation, setCurrentAnimation] = useState("");
   const [isPlaying, setIsPlaying] = useState(false);
-  const [preparingDialogue, setPreparingDialogue] = useState(false);
 
-  // UNNECESSARY: ObjectA uses coded idle (not VRMA idle), so no need to wait for idle to finish
-  // Kept for backwards compatibility in case we switch back to VRMA idle
-  const idleReadyResolve = useRef<(() => void) | null>(null);
   const animationFinishedResolve = useRef<(() => void) | null>(null);
-
-  const onIdleReady = useCallback(() => {
-    idleReadyResolve.current?.();
-    idleReadyResolve.current = null;
-  }, []);
 
   const onAnimationFinished = useCallback(() => {
     animationFinishedResolve.current?.();
@@ -85,18 +76,8 @@ export function Scene() {
   }, []);
 
   const playDialogue = useCallback(async () => {
-    if (isPlaying || preparingDialogue) return;
+    if (isPlaying) return;
 
-    setPreparingDialogue(true);
-
-    // UNNECESSARY: Wait for idle animation to finish before starting dialogue
-    // ObjectA uses coded idle (not VRMA idle), so this resolves immediately
-    // Kept for backwards compatibility in case we switch back to VRMA idle
-    await new Promise<void>((resolve) => {
-      idleReadyResolve.current = resolve;
-    });
-
-    setPreparingDialogue(false);
     setIsPlaying(true);
 
     for (const line of DIALOGUE) {
@@ -131,22 +112,18 @@ export function Scene() {
     }
 
     setIsPlaying(false);
-  }, [isPlaying, preparingDialogue]);
+  }, [isPlaying]);
 
   return (
     <div className="w-screen h-screen" style={{ background: SCENE.background }}>
       <button
         onClick={playDialogue}
-        disabled={isPlaying || preparingDialogue}
+        disabled={isPlaying}
         className={`absolute top-5 left-1/2 -translate-x-1/2 z-10 px-6 py-3 rounded-lg text-white ${
-          isPlaying || preparingDialogue ? "bg-gray-500" : "bg-blue-600"
+          isPlaying ? "bg-gray-500" : "bg-blue-600"
         }`}
       >
-        {preparingDialogue
-          ? "Preparing..."
-          : isPlaying
-            ? "Talking..."
-            : "Start Talking"}
+        {isPlaying ? "Talking..." : "Start Talking"}
       </button>
 
       <Canvas camera={SCENE.camera}>
@@ -162,8 +139,6 @@ export function Scene() {
           isListening={currentSpeaker === "B"}
           text={currentText}
           animation={currentSpeaker === "A" ? currentAnimation : ""}
-          preparingDialogue={preparingDialogue}
-          onIdleReady={onIdleReady}
           onAnimationFinished={onAnimationFinished}
         />
 
