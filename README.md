@@ -1,37 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dev Fun Collab - VRM Avatar Dialogue Demo
+
+A 3D dialogue system featuring two VRM avatars having an animated conversation.
+
+## Features
+
+- 🎭 Two VRM avatars with smooth animations
+- 💬 Automated dialogue system with speech bubbles
+- 🎨 VRMA gesture animations (peace sign, spin, wave, etc.)
+- 😊 Facial expressions (happy, blinking, mouth movement)
+- 👂 Listening behavior (nodding when other avatar speaks)
+- 🎬 "To Be Continued" ending screen
+
+## Tech Stack
+
+- **Next.js** - React framework
+- **Three.js** - 3D rendering
+- **@pixiv/three-vrm** - VRM avatar support
+- **React Three Fiber** - React renderer for Three.js
+- **Tailwind CSS** - Styling
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+# Install dependencies
+npm install
+
+# Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# Build for production
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) and click "Start Talking" to see the avatars chat!
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+components/animation/
+├── Scene.tsx          # Main 3D scene and dialogue system
+├── objects/
+│   ├── ObjectA.tsx    # Avatar A (left side)
+│   └── ObjectB.tsx    # Avatar B (right side)
+public/
+├── ninja-girl.vrm     # Avatar A model
+├── samurai-girl.vrm   # Avatar B model
+└── VRMA_*.vrma        # Animation files
+```
 
-## Learn More
+## How It Works
 
-To learn more about Next.js, take a look at the following resources:
+1. Click "Start Talking" button
+2. Avatars take turns speaking with animations
+3. Speech bubbles show dialogue text
+4. Listening avatar nods along
+5. Automatic timing with fade transitions
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Customization
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Edit `components/animation/Scene.tsx`:
+- Change `DIALOGUE` array to modify conversation
+- Adjust `SCENE` config for camera/lighting
+- Modify `CONFIG` in ObjectA/ObjectB for avatar positioning
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# dev-fun-collab
+Built with ❤️ using VRM avatars and Three.js
