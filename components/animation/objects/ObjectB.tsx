@@ -15,7 +15,7 @@ import { Html } from "@react-three/drei";
    CONFIG
 ============================================ */
 const CONFIG = {
-  modelPath: "/Miku.vrm",
+  modelPath: "/Elizabeth.vrm",
   position: [2, -2.7, 0] as [number, number, number],
   scale: 2.3,
   facingAngle: -0.35,
