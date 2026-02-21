@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# VRM animation files - download from https://booth.pm/en/items/5512385
+*.vrma

@@ -53,37 +53,37 @@ const DIALOGUE = [
   {
     speaker: "A",
     text: "I'm Web Developer Hyper. I like to make fun things.",
-    animation: "VRMA_03_peace_sign.vrma",
+    animation: "VRMA_03.vrma",
   },
   {
     speaker: "B",
     text: "Hello! I'm Itsugo. And I like turning ideas into something real.",
-    animation: "VRMA_04_shoot.vrma",
+    animation: "VRMA_04.vrma",
   },
   {
     speaker: "A",
     text: "Let's work together and make even more fun things.",
-    animation: "VRMA_02_squat.vrma",
+    animation: "VRMA_02.vrma",
   },
   {
     speaker: "B",
     text: "(...He’s always writing silly posts.) Umm...ok... Goodbye ig",
-    animation: "VRMA_01_show_full_body.vrma",
+    animation: "VRMA_01.vrma",
   },
   {
     speaker: "A",
     text: "Noooo, wait! Let me show you what we can build together!",
-    animation: "VRMA_07_greeting.vrma",
+    animation: "VRMA_07.vrma",
   },
   {
     speaker: "B",
     text: "Okay. But if this becomes a startup, I’m blaming you.",
-    animation: "VRMA_06_model_pose.vrma",
+    animation: "VRMA_06.vrma",
   },
   {
     speaker: "A",
     text: "Brilliant idea! Let’s start our project and make something fun for everyone!",
-    animation: "VRMA_05_spin.vrma",
+    animation: "VRMA_05.vrma",
   },
   {
     speaker: "B",

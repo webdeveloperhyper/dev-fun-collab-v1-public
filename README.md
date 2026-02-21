@@ -21,6 +21,31 @@ A 3D dialogue system featuring two VRM avatars having an animated conversation.
 
 ## Getting Started
 
+### 1. Download Animation Files
+
+The VRMA animation files are not included in this repo.
+Download them from Booth and place them in the `/public` folder:
+
+👉 **[Download VRMA animations from Booth](https://booth.pm/en/items/5512385)**
+
+> Character animation credits to pixiv Inc.'s VRoid Project
+
+> キャラクターアニメーション: ピクシブ株式会社 VRoidプロジェクト
+
+Place the downloaded `.vrma` files in `/public`:
+```
+public/
+├── VRMA_01.vrma  → show_full_body
+├── VRMA_02.vrma  → squat
+├── VRMA_03.vrma  → peace_sign
+├── VRMA_04.vrma  → shoot
+├── VRMA_05.vrma  → spin
+├── VRMA_06.vrma  → model_pose
+└── VRMA_07.vrma  → greeting
+```
+
+### 2. Install and Run
+
 ```bash
 # Install dependencies
 npm install
@@ -44,7 +69,7 @@ components/animation/
 │   └── ObjectB.tsx    # Avatar B (right side)
 public/
 ├── ninja-girl.vrm     # Avatar A model
-├── samurai-girl.vrm   # Avatar B model
+├── Elizabeth.vrm   # Avatar B model
 └── VRMA_*.vrma        # Animation files
 ```
 
